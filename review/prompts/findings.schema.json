@@ -5,7 +5,7 @@
   "properties": {
     "findings": {
       "type": "array",
-      "description": "Every finding of the review, as the pack-findings skill sorts them.",
+      "description": "Every finding of the review, as the context-findings skill sorts them.",
       "items": {
         "type": "object",
         "additionalProperties": false,

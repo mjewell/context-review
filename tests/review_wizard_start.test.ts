@@ -36,8 +36,8 @@ describe('init', () => {
     await c.init();
     const temp = c.env.TMPDIR!;
 
-    assert.equal(path.dirname(c.runDir), path.join(temp, 'pack-review-runs'));
-    assert.ok(fs.statSync(path.join(temp, 'pack-review-answers', path.basename(c.runDir))).isDirectory());
+    assert.equal(path.dirname(c.runDir), path.join(temp, 'context-review-runs'));
+    assert.ok(fs.statSync(path.join(temp, 'context-review-answers', path.basename(c.runDir))).isDirectory());
   });
 
   // The review reads the rules from the checkout, so an uncommitted edit to one is judged as the head's rule.
@@ -135,12 +135,12 @@ describe('a run folder that is gone', () => {
   });
 });
 
-/** A local review runs the wizard as `npx context-packs@<version> review`, from the npm package alone. */
+/** A local review runs the wizard as `npx context-review@<version>`, from the npm package alone. */
 describe('the wizard from the npm package', () => {
   const bin = packedBin();
 
   function packaged(c: WizardCase, ...args: string[]) {
-    return run(['node', bin.path, 'review', ...args], { cwd: c.repo, env: c.env });
+    return run(['node', bin.path, ...args], { cwd: c.repo, env: c.env });
   }
 
   test('runs the wizards steps from the package', async (t) => {
@@ -152,7 +152,7 @@ describe('the wizard from the npm package', () => {
     const brief = await packaged(c, '--run', c.runDir, 'brief', '1');
 
     exits(brief, 0);
-    assert.ok(brief.stdout.startsWith("You're checking one unit of a pack review."), brief.stdout.slice(0, 80));
+    assert.ok(brief.stdout.startsWith("You're checking one unit of a context review."), brief.stdout.slice(0, 80));
   });
 
   test('passes a refusal through', async (t) => {

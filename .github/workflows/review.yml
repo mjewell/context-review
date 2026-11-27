@@ -1,4 +1,4 @@
-name: pack-review
+name: context-review
 # Reviews a PR against the repo's context packs. Call it from a workflow on pull_request, as docs/reference.md shows.
 # The caller grants contents: read and pull-requests: write, and each job here narrows that: only post can write.
 on:
@@ -25,9 +25,9 @@ concurrency:
   group: >-
     ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
     && (github.event.action != 'edited' || github.event.changes.base.ref.from != null)
-    && format('pack-review-{0}', github.event.pull_request.number) || format('pack-review-skip-{0}', github.run_id) }}
+    && format('context-review-{0}', github.event.pull_request.number) || format('context-review-skip-{0}', github.run_id) }}
   cancel-in-progress: true
-# Every job checks out this repo at the commit the caller pinned, job.workflow_sha, into .pack-review, and runs its
+# Every job checks out this repo at the commit the caller pinned, job.workflow_sha, into .context-review, and runs its
 # actions from there, so the actions and this workflow always match. The PR's own checkout comes first where a job
 # needs one, since checking it out cleans the workspace.
 jobs:
@@ -61,7 +61,7 @@ jobs:
   review:
     needs: pr
     runs-on: ubuntu-latest
-    # The review's agent runs the pack-findings skill, as a local review does. It reads the repo and nothing else, so
+    # The review's agent runs the context-findings skill, as a local review does. It reads the repo and nothing else, so
     # GitHub, not its tool list, keeps it from writing.
     permissions:
       contents: read
@@ -74,9 +74,9 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .pack-review
+          path: .context-review
           persist-credentials: false
-      - uses: ./.pack-review/review/review
+      - uses: ./.context-review/review/review
         with:
           head: ${{ needs.pr.outputs.head }}
           base: ${{ needs.pr.outputs.base }}
@@ -87,7 +87,7 @@ jobs:
   pairing:
     needs: [pr, review]
     runs-on: ubuntu-latest
-    # The pairing job's agents read pack-review's threads and can't write.
+    # The pairing job's agents read context-review's threads and can't write.
     permissions:
       contents: read
       pull-requests: read
@@ -101,9 +101,9 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .pack-review
+          path: .context-review
           persist-credentials: false
-      - uses: ./.pack-review/review/pairing
+      - uses: ./.context-review/review/pairing
         with:
           model: ${{ inputs.model }}
           claude-code-oauth-token: ${{ secrets.claude_code_oauth_token }}
@@ -113,7 +113,7 @@ jobs:
     runs-on: ubuntu-latest
     # Two posts at once could each find no summary and add one, so they wait their turn.
     concurrency:
-      group: pack-review-post-${{ github.event.pull_request.number }}
+      group: context-review-post-${{ github.event.pull_request.number }}
     permissions:
       contents: read
       pull-requests: write
@@ -122,6 +122,6 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .pack-review
+          path: .context-review
           persist-credentials: false
-      - uses: ./.pack-review/review/post
+      - uses: ./.context-review/review/post

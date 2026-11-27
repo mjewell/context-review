@@ -111,7 +111,7 @@ describe('the merge', () => {
 
     exits(result, 0);
     assert.ok(
-      result.stdout.startsWith("You're merging the finders' answers in a pack review"),
+      result.stdout.startsWith("You're merging the finders' answers in a context review"),
       result.stdout.slice(0, 80),
     );
     includes(result.stdout, `Every finder's findings, each with an id, are what \`${c.command('sources')}\` prints.`);
@@ -218,7 +218,7 @@ describe('the merge', () => {
     assert.deepEqual(JSON.parse(done.slice(done.indexOf(listed) + listed.length)), report.findings);
   });
 
-  // pack-review shows each finding one at a time, so the user would see each one twice if pack-findings showed them too.
+  // context-review shows each finding one at a time, so the user would see each one twice if context-findings showed them too.
   test('next says how to hand the findings over', async (t) => {
     const c = await MergeCase.make(t);
     await c.allIn();
@@ -231,9 +231,9 @@ describe('the merge', () => {
 
     includes(
       done,
-      'If another skill, such as pack-review, ran pack-findings, show none of the findings: hand that skill this ' +
+      'If another skill, such as context-review, ran context-findings, show none of the findings: hand that skill this ' +
         `command, \`${c.command('next')}\`, which prints them for it. Otherwise, show the user how many there are of ` +
-        'each kind, then each finding in full, grouped by kind, and say that running pack-review in this session ' +
+        'each kind, then each finding in full, grouped by kind, and say that running context-review in this session ' +
         'goes through them without finding them again.\n' +
         `To go through them one at a time, run \`${c.command('finding', '1')}\`, then the same with 2, and so on.\n` +
         'Here they are:\n',

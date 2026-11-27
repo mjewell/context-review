@@ -1,4 +1,4 @@
-You're checking one unit of a pack review. The diff is {diff}, and the log is {log}. The change's head is checked out in the current folder.
+You're checking one unit of a context review. The diff is {diff}, and the log is {log}. The change's head is checked out in the current folder.
 
 Check the diff against every rule in this unit's docs, whatever each doc's `when` says. The docs are these files. Read each one in full:
 

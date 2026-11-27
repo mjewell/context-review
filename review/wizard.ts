@@ -271,9 +271,9 @@ function printDone(run: Run): void {
   print(
     [
       `Done: ${counted(findings.length, 'finding')}${listed ? `, ${listed}` : ''}, in ${run.findingsFile}.`,
-      'If another skill, such as pack-review, ran pack-findings, show none of the findings: hand that skill this ' +
+      'If another skill, such as context-review, ran context-findings, show none of the findings: hand that skill this ' +
         `command, \`${run.command('next')}\`, which prints them for it. Otherwise, show the user how many there ` +
-        'are of each kind, then each finding in full, grouped by kind, and say that running pack-review in this ' +
+        'are of each kind, then each finding in full, grouped by kind, and say that running context-review in this ' +
         'session goes through them without finding them again.',
       ...(findings.length
         ? [`To go through them one at a time, run \`${run.command('finding', '1')}\`, then the same with 2, and so on.`]
@@ -333,7 +333,7 @@ async function fromPr(args: Values): Promise<void> {
     ...(baseRef !== report.base_ref ? [`its base branch was ${report.base_ref} and is now ${baseRef}`] : []),
   ];
   if (changes.length && !args.stale) {
-    // The launcher stays as given, since it's several words, such as `npx context-packs@0.12.0 review`.
+    // The launcher stays as given, since it's several words, such as `npx context-review@0.1.0`.
     const again = [
       args.command,
       ...['from-pr', '--pr', args.pr, '--bot', args.bot, '--command', args.command].map((part) => quote(String(part))),
@@ -341,7 +341,7 @@ async function fromPr(args: Values): Promise<void> {
     ];
     throw new Refused(
       'Stop, and ask the user whether to wait for CI to review the PR again, to go on with these findings, or to find ' +
-        `them again here with pack-findings. CI hasn't reviewed it as it is now: ${changes.join(', and ')}. To go on, ` +
+        `them again here with context-findings. CI hasn't reviewed it as it is now: ${changes.join(', and ')}. To go on, ` +
         `run \`${again.join(' ')}\`.`,
     );
   }
@@ -414,7 +414,7 @@ function submitGroups(args: Values): void {
 }
 
 const PARSER: Parser = {
-  prog: 'review',
+  prog: 'context-review',
   help: '',
   commandRequired: true,
   commandDest: 'step',
@@ -447,7 +447,7 @@ const PARSER: Parser = {
           dest: 'command',
           metavar: 'COMMAND',
           required: true,
-          help: 'how an agent runs the wizard, ' + 'such as "npx context-packs@0.12.0 review"',
+          help: 'how an agent runs the wizard, ' + 'such as "npx context-review@0.1.0"',
         },
       ],
     },
@@ -481,7 +481,7 @@ const PARSER: Parser = {
     next: { help: 'print what to do now' },
     sources: { help: "print the finders' findings, numbered for the merge" },
     'from-pr': {
-      help: "load the findings of CI's review of a PR, from pack-review's summary on it, into a new run folder",
+      help: "load the findings of CI's review of a PR, from context-review's summary on it, into a new run folder",
       options: [
         { flag: '--pr', dest: 'pr', metavar: 'PR', required: true, help: 'the PR, as owner/repo#number' },
         {
@@ -497,7 +497,7 @@ const PARSER: Parser = {
           dest: 'command',
           metavar: 'COMMAND',
           required: true,
-          help: 'how an agent runs the wizard, such as "npx context-packs@0.12.0 review"',
+          help: 'how an agent runs the wizard, such as "npx context-review@0.1.0"',
         },
       ],
     },
@@ -532,7 +532,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   try {
     await STEPS[step]!(args);
   } catch (error) {
-    // No `pack-review: ` prefix, unlike the review's other scripts: a refusal is the agent's next instruction, so its
+    // No `context-review: ` prefix, unlike the review's other scripts: a refusal is the agent's next instruction, so its
     // first word should be what to do. A step that reads GitHub refuses with what GitHub said.
     if (!(error instanceof Refused) && !(error instanceof Stop) && !(error instanceof GitHubError)) throw error;
     process.stderr.write(`${error.message}\n`);

@@ -84,7 +84,7 @@ describe('report', () => {
     const run = await c.fromFindings([], 'x'.repeat(40));
 
     exits(run, 1);
-    includes(run.stderr, `pack-review: the review's findings are for ${'x'.repeat(40)}, not the head, ${HEAD}.`);
+    includes(run.stderr, `context-review: the review's findings are for ${'x'.repeat(40)}, not the head, ${HEAD}.`);
     assert.ok(!fs.existsSync(path.join(c.root, 'report.json')));
   });
 });

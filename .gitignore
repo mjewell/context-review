@@ -1,0 +1,8 @@
+node_modules/
+# The page the spec-tree skill renders beside each spec tree.
+**/*.tree.html
+# A hand-written overview page beside a spec tree, kept local since nothing keeps it in step with the code.
+**/*.overview.html
+
+# What tsc writes for the npm package.
+dist/

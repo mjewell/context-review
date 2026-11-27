@@ -49,7 +49,7 @@ export class WizardCase extends GitCase {
     this.commit('Add the packs and the app', { 'AGENTS.md': AGENTS, ...DOCS, 'src/app.py': 'x = 1\n' });
     this.base = this.git('rev-parse', 'HEAD');
     this.head = this.commit('Change the app', { 'src/app.py': 'x = 2\n', 'tests/test_app.py': 'assert True\n' });
-    this.env = withoutGit({ TMPDIR: tempDir(this.t, 'context-packs-runs-') });
+    this.env = withoutGit({ TMPDIR: tempDir(this.t, 'context-review-runs-') });
   }
 
   wizard(...args: string[]): Promise<Result> {
@@ -71,7 +71,7 @@ export class WizardCase extends GitCase {
 
   /** Where an agent writes one of this run's answers, such as unit-1.json. */
   answerPath(name: string): string {
-    return path.join(this.env.TMPDIR!, 'pack-review-answers', path.basename(this.runDir), name);
+    return path.join(this.env.TMPDIR!, 'context-review-answers', path.basename(this.runDir), name);
   }
 }
 

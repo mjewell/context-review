@@ -24,7 +24,7 @@ describe('brief', () => {
     const c = await BriefCase.make(t);
     const brief = await c.brief('1');
 
-    assert.ok(brief.startsWith("You're checking one unit of a pack review."), brief.slice(0, 80));
+    assert.ok(brief.startsWith("You're checking one unit of a context review."), brief.slice(0, 80));
     includes(
       brief,
       `- \`docs/testing.md\`: run \`${c.command('doc', '1', '1')}\`\n` +

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Post the review: a GitHub review that opens a thread for each finding no thread was opened for, a reply in a
- * pack-review thread only when there's something to say, then the one summary comment. No review is ever left
+ * context-review thread only when there's something to say, then the one summary comment. No review is ever left
  * pending: the new threads are submitted as they're created and each reply is posted on its own, so a write that fails
  * or a run that's cancelled leaves only comments the next run can pick up from. It runs in the post job, which has no
  * agent. It plans every write and checks the plan before the first one, so a run that stops on a check leaves the PR
- * as it was. It reads pack-review's threads afresh through trust.ts, so it writes only to threads pack-review opened on
+ * as it was. It reads context-review's threads afresh through trust.ts, so it writes only to threads context-review opened on
  * this PR.
  */
 import fs from 'node:fs';
@@ -41,7 +41,7 @@ interface NewThread {
 }
 
 /**
- * Whether pack-review's last word in the thread is already that its finding is still found. Its bodyText drops the
+ * Whether context-review's last word in the thread is already that its finding is still found. Its bodyText drops the
  * code spans, so it reads "🤖 still found <sha>".
  */
 function told(thread: trust.Thread): boolean {
@@ -93,7 +93,7 @@ function planned(
   const commentary = new Map(paired.commentary.map((item) => [item.finding, item.text]));
   for (const thread of pairs.values()) {
     if (!threads.has(thread))
-      fail(`pack-review: the pairs name ${thread}, which isn't one of pack-review's threads on this PR.`);
+      fail(`context-review: the pairs name ${thread}, which isn't one of context-review's threads on this PR.`);
   }
   const added: NewThread[] = [];
   const replies = new Map<string, string>();
@@ -126,10 +126,12 @@ function planned(
   });
   const length = [...body].length;
   if (length > summary.LIMIT)
-    fail(`pack-review: the summary is ${length} characters, and GitHub allows ${summary.LIMIT} in a comment.`);
+    fail(`context-review: the summary is ${length} characters, and GitHub allows ${summary.LIMIT} in a comment.`);
   const summaries = pr.comments.filter(github.own).map((comment) => comment.id);
   if (summaries.length > 1) {
-    fail(`pack-review: the PR has more than one pack-review summary (${summaries.join(', ')}). Delete all but one.`);
+    fail(
+      `context-review: the PR has more than one context-review summary (${summaries.join(', ')}). Delete all but one.`,
+    );
   }
   return [added, replies, [body, summaries[0] ?? null]];
 }
@@ -165,7 +167,7 @@ async function main(): Promise<void> {
   const pr = await github.pullRequest(number);
   const why = stale(report, pr);
   if (why) {
-    process.stdout.write(`pack-review: ${why}\n`);
+    process.stdout.write(`context-review: ${why}\n`);
     return;
   }
   const threads = new Map((await trust.threads(number)).map((thread) => [thread.id, thread]));
@@ -193,13 +195,13 @@ async function main(): Promise<void> {
       await github.graphql('AddReply', ADD_REPLY, { input: { pullRequestReviewThreadId: thread, body: text } });
     } catch (error) {
       if (!(error instanceof github.GitHubError)) throw error;
-      fail(`pack-review: in thread ${thread}: ${error.message}`);
+      fail(`context-review: in thread ${thread}: ${error.message}`);
     }
   }
   if (existing) await github.graphql('UpdateComment', UPDATE_COMMENT, { input: { id: existing, body } });
   else await github.graphql('AddComment', ADD_COMMENT, { input: { subjectId: pr.id, body } });
   process.stdout.write(
-    `pack-review: opened ${added.length} threads, replied in ${replies.size}, and posted the summary of ` +
+    `context-review: opened ${added.length} threads, replied in ${replies.size}, and posted the summary of ` +
       `${report.findings.length} findings.\n`,
   );
 }
@@ -208,7 +210,7 @@ try {
   await main();
 } catch (error) {
   if (error instanceof github.GitHubError) {
-    process.stderr.write(`pack-review: ${error.message}\n`);
+    process.stderr.write(`context-review: ${error.message}\n`);
     process.exitCode = 1;
   } else if (error instanceof Stop) {
     process.stderr.write(`${error.message}\n`);

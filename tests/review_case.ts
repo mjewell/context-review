@@ -8,25 +8,25 @@ import { tempDir } from './temp.ts';
 
 export const REVIEW = path.join(ROOT, 'review');
 export const SCHEMA = path.join(ROOT, 'review', 'prompts', 'findings.schema.json');
-export const MARKER = '<!-- pack-review -->';
+export const MARKER = '<!-- context-review -->';
 
 /** A spot a finding names, which deviates from the rule unless follows. */
 export function spot(file: string, line: number, follows = false) {
   return { path: file, line, follows };
 }
 
-/** A comment pack-review posted earlier. */
+/** A comment context-review posted earlier. */
 export function own(body: string, id = 'IC_1') {
   return comment(`🤖 ${body}\n\n${MARKER}`, { mine: true, id });
 }
 
-/** The comment pack-review opens a thread with. */
+/** The comment context-review opens a thread with. */
 export function ours(text = 'A game number in sim code.', { id = 'RC_1', minimized = null as string | null } = {}) {
   return said(text, { author: 'github-actions', bot: true, mine: true, body: `${text}\n\n${MARKER}`, id, minimized });
 }
 
 /**
- * A pack-review thread on src/sim.ts:42 as GitHub's GraphQL API returns it: the comment pack-review opened it with,
+ * A context-review thread on src/sim.ts:42 as GitHub's GraphQL API returns it: the comment context-review opened it with,
  * then replies.
  */
 export function reviewThread(id: string, { resolved = false, replies = [] as readonly unknown[] } = {}) {
@@ -46,7 +46,7 @@ export class ReviewCase extends Case {
   env!: NodeJS.ProcessEnv;
 
   protected override async setUp(): Promise<void> {
-    this.root = tempDir(this.t, 'context-packs-review-');
+    this.root = tempDir(this.t, 'context-review-review-');
     this.github = await FakeGitHub.start(this.t);
     this.env = environment({
       GITHUB_TOKEN: 'token-1',

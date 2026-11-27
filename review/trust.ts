@@ -1,6 +1,6 @@
 /**
  * What of a PR's review threads an agent may read. A comment's text comes back only when its author can write to the
- * repo now, or pack-review wrote it. Anyone else's comment comes back as its id and why it's hidden, without their
+ * repo now, or context-review wrote it. Anyone else's comment comes back as its id and why it's hidden, without their
  * login, which is text they chose. The pairing job reads threads only through this module, so the rule has one home.
  */
 import * as github from './github.ts';
@@ -120,12 +120,12 @@ async function shown(node: Node, access: Access): Promise<Shown> {
     text: clean(node.bodyText),
     ours: github.own(node),
   };
-  // A minimized comment still comes through, since only pack-review and people who can write get this far. GitHub's
+  // A minimized comment still comes through, since only context-review and people who can write get this far. GitHub's
   // reason, such as outdated, tells the commentary agent whether it still applies.
   return node.isMinimized ? { ...seen, minimized: node.minimizedReason } : seen;
 }
 
-/** pack-review's review threads on the PR, open and resolved, each with every comment in it as the agent may see it. */
+/** context-review's review threads on the PR, open and resolved, each with every comment in it as the agent may see it. */
 export async function threads(number: number): Promise<Thread[]> {
   const [owner, name] = github.repository();
   const access = new Access(owner, name);

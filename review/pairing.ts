@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * The pairing job's scripts, for its two agent calls. `pair-prompt` writes, as step outputs, the prompt and claude_args
- * for the agent that pairs this run's findings with pack-review's threads, and whether it needs to run. `pair-check`
+ * for the agent that pairs this run's findings with context-review's threads, and whether it needs to run. `pair-check`
  * checks the pairs it answered and writes them for the post job. The pairing agent gets only findings and the comment
- * pack-review opened each thread with, all of which pack-review wrote, so no one's reply can bias which thread a
+ * context-review opened each thread with, all of which context-review wrote, so no one's reply can bias which thread a
  * finding lands in. `comment-prompt` and `comment-check` do the same for the agent that then writes commentary on each
  * paired finding from its thread's replies, as trust.ts filters them.
  */
@@ -34,9 +34,9 @@ const SCHEMA = {
     },
   },
 };
-const PAIR = `You pair the findings from a review of a pull request's newest commit with the findings pack-review opened \
+const PAIR = `You pair the findings from a review of a pull request's newest commit with the findings context-review opened \
 threads for on earlier commits, so each finding that's still there is answered in its own thread. Each thread is \
-given by the comment pack-review opened it with, which says what it found there.
+given by the comment context-review opened it with, which says what it found there.
 
 A new finding continues a thread when both describe the same issue in the same code: the same rule or kind of \
 choice, at the same spot or where that code moved to. The wording will differ between runs, so judge by what each \
@@ -49,7 +49,7 @@ New findings, by number:
 
 {findings}
 
-Threads, by id, with where each is and the comment pack-review opened it with:
+Threads, by id, with where each is and the comment context-review opened it with:
 
 {threads}
 
@@ -72,7 +72,7 @@ const COMMENTARY = {
   },
 };
 const COMMENT = `The review of a pull request ran again at {head} and still finds each finding below. Each continues a \
-thread you, pack-review, opened for it on an earlier commit. Its comments follow it, oldest first: yours are marked \
+thread you, context-review, opened for it on an earlier commit. Its comments follow it, oldest first: yours are marked \
 as yours, and people's replies after your last comment are marked as new.
 
 Most findings need no commentary, and an empty list is the usual answer. Write commentary on a finding only when a \
@@ -104,8 +104,8 @@ function start(file: string): string {
 }
 
 /**
- * The text of the comment pack-review opened each thread with, by thread id. threads.ts lists a thread only when
- * pack-review wrote its first comment, so trust.ts always gives that comment's text.
+ * The text of the comment context-review opened each thread with, by thread id. threads.ts lists a thread only when
+ * context-review wrote its first comment, so trust.ts always gives that comment's text.
  */
 function openedWith(threads: readonly Thread[]): Map<string, [Thread, string]> {
   return new Map(threads.map((thread) => [thread.id, [thread, (thread.comments[0] as { text: string }).text]]));
@@ -140,7 +140,7 @@ function threadLines(comments: readonly Shown[]): string {
       const minimized = 'minimized' in comment ? `, minimized as ${comment.minimized}` : '';
       if (comment.ours) {
         const when = n === 0 ? 'opening the thread' : `at ${comment.at}`;
-        return `- you (pack-review), ${when}${minimized}: ${dumps(comment.text)}`;
+        return `- you (context-review), ${when}${minimized}: ${dumps(comment.text)}`;
       }
       const isNew = n > last ? ', new since your last comment' : '';
       return `- ${comment.author} at ${comment.at}${isNew}${minimized}: ${dumps(comment.text)}`;
@@ -192,14 +192,14 @@ function commentCheck(args: Values): void {
   const commentary: { finding: number; text: string }[] = [];
   if (args.commentary !== null) {
     const items = listIn(answered(String(args.commentary)), 'commentary');
-    if (!items) fail(`pack-review: the commentary step returned no commentary: ${start(String(args.commentary))}`);
+    if (!items) fail(`context-review: the commentary step returned no commentary: ${start(String(args.commentary))}`);
     const seen = new Set<number>();
     for (const item of items as { finding: number; text: string }[]) {
       const [finding, text] = [item.finding, clean(item.text)];
       if (!paired.has(finding))
-        fail(`pack-review: the commentary names finding ${finding}, which isn't paired with a thread.`);
-      if (seen.has(finding)) fail(`pack-review: the commentary has more than one entry for finding ${finding}.`);
-      if (!text) fail(`pack-review: the commentary on finding ${finding} is empty.`);
+        fail(`context-review: the commentary names finding ${finding}, which isn't paired with a thread.`);
+      if (seen.has(finding)) fail(`context-review: the commentary has more than one entry for finding ${finding}.`);
+      if (!text) fail(`context-review: the commentary on finding ${finding} is empty.`);
       seen.add(finding);
       commentary.push({ finding, text });
     }
@@ -231,18 +231,18 @@ function pairCheck(args: Values): void {
   let pairs: Pair[] = [];
   if (args.pairs !== null) {
     const listed = listIn(answered(String(args.pairs)), 'pairs');
-    if (!listed) fail(`pack-review: the pairing returned no pairs: ${start(String(args.pairs))}`);
+    if (!listed) fail(`context-review: the pairing returned no pairs: ${start(String(args.pairs))}`);
     pairs = listed as Pair[];
   }
   const [seenFindings, seenThreads] = [new Set<number>(), new Set<string>()];
   for (const { finding, thread } of pairs) {
     if (!(finding >= 0 && finding < findings.length)) {
-      fail(`pack-review: the pairing names finding ${finding}, and the review has ${findings.length}.`);
+      fail(`context-review: the pairing names finding ${finding}, and the review has ${findings.length}.`);
     }
     if (!threads.has(thread))
-      fail(`pack-review: the pairing names ${thread}, which isn't one of pack-review's threads.`);
-    if (seenFindings.has(finding)) fail(`pack-review: the pairing pairs finding ${finding} more than once.`);
-    if (seenThreads.has(thread)) fail(`pack-review: the pairing pairs ${thread} more than once.`);
+      fail(`context-review: the pairing names ${thread}, which isn't one of context-review's threads.`);
+    if (seenFindings.has(finding)) fail(`context-review: the pairing pairs finding ${finding} more than once.`);
+    if (seenThreads.has(thread)) fail(`context-review: the pairing pairs ${thread} more than once.`);
     seenFindings.add(finding);
     seenThreads.add(thread);
   }
@@ -265,7 +265,7 @@ const threadsOption = {
   dest: 'threads',
   metavar: 'THREADS',
   required: true,
-  help: "pack-review's threads, as threads.ts prints them",
+  help: "context-review's threads, as threads.ts prints them",
 } as const;
 const model = {
   flag: '--model',
