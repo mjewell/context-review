@@ -61,8 +61,8 @@ _Avoid_: context-review, review action, CI check
 A review context-review runs in the author's session, through context-findings, for a change that CI didn't review.
 
 **context-review**:
-The skill an author runs locally to go through a PR's findings and decide each one.
-_Avoid_: using it for the CI review, or for the identity that posts the CI review's comments
+This tool: its CLI, its CI review and its skills. Its skill of the same name is the one an author runs, as `/context-review`, to go through a PR's findings and decide each one.
+_Avoid_: for the CI review alone; call that the CI review
 
 **Unit**:
 The docs one finder checks: the instruction file, or the docs one pack's table points at.
