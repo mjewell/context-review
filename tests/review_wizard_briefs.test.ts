@@ -20,6 +20,15 @@ class BriefCase extends StartedCase {
  * and the change, and where its answer goes.
  */
 describe('brief', () => {
+  test('names the repo the finders read, whatever folder they start in', async (t) => {
+    const c = await BriefCase.make(t);
+    const checkedOut = `The change's head is checked out at \`${fs.realpathSync(c.repo)}\``;
+    includes(await c.brief('1'), checkedOut);
+    includes(await c.brief('3'), checkedOut);
+    excludes(await c.brief('1'), 'current folder');
+    excludes(await c.brief('3'), 'current folder');
+  });
+
   test('names each of a units docs with the command that reads it', async (t) => {
     const c = await BriefCase.make(t);
     const brief = await c.brief('1');
@@ -39,7 +48,7 @@ describe('brief', () => {
       'Run each command exactly as it is printed here, one per Bash call, with no variables, `cd` or ' +
         '`&&` around it.',
     );
-    includes(brief, 'Read the code at the head in the current folder.');
+    includes(brief, 'Read the code at the head there.');
     excludes(brief, 'Grep');
     includes(
       brief,
@@ -99,7 +108,10 @@ describe('doc', () => {
     const result = await c.step('doc', '3', '1');
 
     exits(result, 1);
-    includes(result.stderr, 'The uncovered finder has no docs to read through doc: search them in the current folder.');
+    includes(
+      result.stderr,
+      `The uncovered finder has no docs to read through doc: search them in the repo at ${fs.realpathSync(c.repo)}.`,
+    );
   });
 });
 

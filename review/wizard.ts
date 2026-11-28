@@ -257,6 +257,7 @@ function brief(args: Values): void {
   }
   print(
     prompt(name, {
+      root: run.state.root,
       diff: `what \`${cmd} diff <path>\` prints, one path at a time, for the paths \`${cmd} files\` lists`,
       log: `what \`${cmd} log\` prints`,
       docs: docs.replace(/\n+$/, ''),

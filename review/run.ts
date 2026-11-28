@@ -210,7 +210,9 @@ export class Run {
    */
   serve(unit: number, n: string): string {
     if (unit === this.uncovered) {
-      throw new Refused('The uncovered finder has no docs to read through doc: search them in the current folder.');
+      throw new Refused(
+        `The uncovered finder has no docs to read through doc: search them in the repo at ${this.state.root}.`,
+      );
     }
     const docs = this.units[unit]!;
     if (!/^\d+$/.test(n) || Number(n) < 1 || Number(n) > docs.length)
