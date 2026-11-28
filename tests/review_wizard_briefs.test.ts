@@ -67,12 +67,12 @@ describe('brief', () => {
     includes(brief, `\n\n${c.command('submit', '3')}\n\n`);
   });
 
-  test('refuses a finder init didnt name', async (t) => {
+  test('refuses a finder next didnt name', async (t) => {
     const c = await BriefCase.make(t);
     const result = await c.wizard('--run', c.runDir, 'brief', '4');
 
     exits(result, 1);
-    includes(result.stderr, 'There is no finder 4: init named finders 0 to 3.');
+    includes(result.stderr, 'There is no finder 4: next named finders 0 to 3.');
   });
 });
 
@@ -115,12 +115,20 @@ describe('commands run through a shell', () => {
     exits(init, 0);
     const bash = (line: string) => run(['bash', '-c', line], { cwd: c.repo, env: c.env });
     const pickerBrief = (await bash(/Run `(.+ brief picker)`/.exec(init.stdout)![1]!)).stdout;
-    const picks = /Write your picks as JSON to `(.+?)`/.exec(pickerBrief)![1]!;
-    fs.writeFileSync(
-      picks,
-      JSON.stringify({ docs: [{ path: 'docs/testing.md', from: 'AGENTS.md', quote: 'testing' }] }),
-    );
-    exits(await bash(/\n\n(.+ submit picker)\n/.exec(pickerBrief)![1]!), 0);
+    const readDoc = /Run `(.+ read)` to get the next doc/.exec(pickerBrief)![1]!;
+    const handIn = /Then run `(.+ found)`/.exec(pickerBrief)![1]!;
+    const foundFile = /Write your answer as JSON to `(.+?)`/.exec(pickerBrief)![1]!;
+    for (let done = false; !done; ) {
+      const served = (await bash(readDoc)).stdout;
+      const answers = [...served.matchAll(/^Doc \d+ of \d+ found so far: (.+)$/gm)].map(([, doc]) => ({
+        doc,
+        docs: doc === 'AGENTS.md' ? [{ path: 'docs/testing.md', quote: 'testing' }] : [],
+      }));
+      fs.writeFileSync(foundFile, JSON.stringify({ answers }));
+      const taken = await bash(handIn);
+      exits(taken, 0);
+      done = taken.stdout.startsWith('Every doc found has been read');
+    }
     const next = (await bash(/run `(.+ next)`/.exec(init.stdout)![1]!)).stdout;
     const brief = /Run `(.+ brief \d+)` and follow what it says\.\nWhen all/.exec(next)![1]!;
     const text = (await run(['bash', '-c', brief], { cwd: c.repo, env: c.env })).stdout;

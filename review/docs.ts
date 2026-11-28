@@ -10,10 +10,20 @@ import { git } from './change.ts';
 
 const INSTRUCTION_FILES = ['AGENTS.md', 'CLAUDE.md'];
 
-/** One doc the doc picker chose, the doc that points to it, and the text that does, copied from one line. */
-export interface Pick {
+/** Why the review reads a doc: an instruction file applies to the paths under its folder, or a doc points to it. */
+export type Reason =
+  | { readonly kind: 'instructions'; readonly folder: string }
+  | { readonly kind: 'pointer'; readonly from: string; readonly quote: string };
+
+/** A doc the review reads, with every reason it does. */
+export interface Doc {
   readonly path: string;
-  readonly from: string;
+  readonly reasons: Reason[];
+}
+
+/** A doc the doc picker reports, and the text in the doc it just read that points there, copied from one line. */
+export interface Pointer {
+  readonly path: string;
   readonly quote: string;
 }
 
@@ -44,27 +54,27 @@ export function instructionFiles(root: string, files: readonly string[]): string
 }
 
 /**
- * What's wrong with each pick, in the words the picker fixes it from. A pick must be a Markdown file git would commit
- * and not an instruction file, and its quote must be on one line of a doc the review reads. These checks are exact, so
- * they never refuse a right pick. Whether a doc was left out isn't checked: that's the picker's judgement.
+ * What's wrong with each pointer the doc picker found in from, the doc it just read, in the words it fixes them from.
+ * A pointer must name a Markdown file git would commit that isn't an instruction file, and its quote must be on one
+ * line of from. These checks are exact, so they never refuse a right pointer. Whether one was left out isn't checked:
+ * that's the picker's judgement.
  */
-export function pickErrors(
-  picks: readonly Pick[],
+export function pointerErrors(
+  pointers: readonly Pointer[],
+  from: string,
   root: string,
   files: readonly string[],
   instructions: readonly string[],
 ): string[] {
   const known = new Set(files);
-  const reads = new Set([...instructions, ...picks.map((pick) => pick.path)]);
-  return picks.flatMap((pick) => {
-    if (instructions.includes(pick.path))
-      return [`${pick.path} is an instruction file, which the review reads already`];
-    if (!known.has(pick.path)) return [`${pick.path} is not a Markdown file git would commit`];
-    if (!reads.has(pick.from))
-      return [`${pick.path}: ${pick.from} is neither an instruction file nor one of your picks`];
-    const lines = fs.readFileSync(path.join(root, pick.from), 'utf8').split('\n');
-    if (!pick.quote || !lines.some((line) => line.includes(pick.quote))) {
-      return [`${pick.path}: ${pick.from} has no line with ${JSON.stringify(pick.quote)}`];
+  const lines = fs.readFileSync(path.join(root, from), 'utf8').split('\n');
+  return pointers.flatMap((pointer) => {
+    if (instructions.includes(pointer.path)) {
+      return [`${pointer.path} is an instruction file, which the review reads already`];
+    }
+    if (!known.has(pointer.path)) return [`${pointer.path} is not a Markdown file git would commit`];
+    if (!pointer.quote || !lines.some((line) => line.includes(pointer.quote))) {
+      return [`${pointer.path}: ${from} has no line with ${JSON.stringify(pointer.quote)}`];
     }
     return [];
   });

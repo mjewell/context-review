@@ -140,24 +140,32 @@ export function groupsSchema(): Schema {
   };
 }
 
-/** The doc picker's answer: each doc it picked, the doc that points to it, and the text that does. */
-export function picksSchema(): Schema {
+/** The doc picker's answer for the docs it was just served: for each, the docs it points to and the text that does. */
+export function foundSchema(): Schema {
   const text = (description: string): Schema => ({ type: 'string', description });
+  const pointer: Schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['path', 'quote'],
+    properties: {
+      path: text('A doc it points to, by its path from the repo root.'),
+      quote: text('The text in the served doc that points there, copied word for word from one line.'),
+    },
+  };
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['docs'],
+    required: ['answers'],
     properties: {
-      docs: {
+      answers: {
         type: 'array',
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['path', 'from', 'quote'],
+          required: ['doc', 'docs'],
           properties: {
-            path: text('The picked doc, by its path from the repo root.'),
-            from: text('The doc that points to it: an instruction file or another pick.'),
-            quote: text('The text in that doc that points to it, copied word for word from one line.'),
+            doc: text('A doc you were served, by its path from the repo root.'),
+            docs: { type: 'array', items: pointer },
           },
         },
       },

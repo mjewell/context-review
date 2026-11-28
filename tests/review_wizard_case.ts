@@ -67,14 +67,10 @@ export class WizardCase extends GitCase {
     const result = await this.wizard('init', '--base', this.base, '--head', 'HEAD', '--command', 'review');
     assert.equal(result.status, 0, result.stderr);
     this.runDir = /review --run (\S+) /.exec(result.stdout)![1]!;
-    const docs = ['docs/testing.md', 'docs/git.md', 'docs/prose.md'].map((doc) => ({
-      path: doc,
-      from: 'AGENTS.md',
-      quote: `\`${doc}\``,
-    }));
-    fs.writeFileSync(this.answerPath('picks.json'), JSON.stringify({ docs }));
-    const picked = await this.wizard('--run', this.runDir, 'submit', 'picker');
-    assert.equal(picked.status, 0, picked.stderr);
+    const docs = ['docs/testing.md', 'docs/git.md', 'docs/prose.md'].map((doc) => ({ path: doc, quote: `\`${doc}\`` }));
+    await pickAll((...args) => this.wizard('--run', this.runDir, ...args), this.answerPath('found.json'), {
+      'AGENTS.md': docs,
+    });
     const next = await this.wizard('--run', this.runDir, 'next');
     assert.equal(next.status, 0, next.stderr);
     return `${result.stdout}${next.stdout}`;
@@ -88,6 +84,35 @@ export class WizardCase extends GitCase {
   /** Where an agent writes one of this run's answers, such as unit-1.json. */
   answerPath(name: string): string {
     return path.join(this.env.TMPDIR!, 'context-review-answers', path.basename(this.runDir), name);
+  }
+}
+
+/** A doc the doc picker reports: its path, and the text in the doc it read that points there. */
+export interface Pointer {
+  readonly path: string;
+  readonly quote: string;
+}
+
+/**
+ * The doc picker's loop, run through step: read each doc the wizard serves, and hand in the pointers given for its path,
+ * or none, until the wizard says every doc is read. The docs read, in the order it served them.
+ */
+export async function pickAll(
+  step: (...args: string[]) => Promise<Result>,
+  answer: string,
+  pointers: Readonly<Record<string, readonly Pointer[]>>,
+): Promise<string[]> {
+  const read: string[] = [];
+  for (;;) {
+    const served = await step('read');
+    assert.equal(served.status, 0, served.stderr);
+    const docs = [...served.stdout.matchAll(/^Doc \d+ of \d+ found so far: (.+)$/gm)].map((m) => m[1]!);
+    read.push(...docs);
+    const answers = docs.map((doc) => ({ doc, docs: pointers[doc] ?? [] }));
+    fs.writeFileSync(answer, JSON.stringify({ answers }));
+    const taken = await step('found');
+    assert.equal(taken.status, 0, taken.stderr);
+    if (taken.stdout.startsWith('Every doc found has been read')) return read;
   }
 }
 

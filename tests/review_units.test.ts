@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { GitCase, withoutGit } from './git_case.ts';
+import { pickAll } from './review_wizard_case.ts';
 import { command, type Result, run } from './scripts.ts';
 import { tempDir } from './temp.ts';
 
@@ -23,11 +23,9 @@ class UnitsCase extends GitCase {
     const runDir = /review --run (\S+) /.exec(started.stdout)![1]!;
     const docs = Object.keys(files)
       .filter((file) => file.endsWith('.md') && !/(^|\/)(AGENTS|CLAUDE)\.md$/.test(file))
-      .map((file) => ({ path: file, from: 'AGENTS.md', quote: file }));
-    const answers = path.join(env.TMPDIR!, 'context-review-answers', path.basename(runDir), 'picks.json');
-    fs.writeFileSync(answers, JSON.stringify({ docs }));
-    const picked = await wizard('--run', runDir, 'submit', 'picker');
-    assert.equal(picked.status, 0, picked.stderr);
+      .map((file) => ({ path: file, quote: file }));
+    const answer = path.join(env.TMPDIR!, 'context-review-answers', path.basename(runDir), 'found.json');
+    await pickAll((...args) => wizard('--run', runDir, ...args), answer, { 'AGENTS.md': docs });
     return wizard('--run', runDir, 'next');
   }
 }

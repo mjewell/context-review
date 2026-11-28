@@ -65,7 +65,7 @@ This tool: its CLI, its CI review and its skills. Its skill of the same name is 
 _Avoid_: for the CI review alone; call that the CI review
 
 **Unit**:
-The docs one finder checks: a run of the review's docs, the instruction files then the picks, up to the repo's `steps.finders.unitChars` characters.
+The docs one finder checks: a run of the review's docs, the instruction files then the docs the doc picker found, up to the repo's `steps.finders.unitChars` characters.
 
 **Finder**:
 An agent that checks a diff against one unit, or the uncovered finder.
@@ -93,13 +93,13 @@ The folder beside a run folder, in `context-review-answers`, where agents write 
 The prompt the wizard gives one finder, or the merging agent: the skill's prompt for it, with the commands it reads through and where its answer goes.
 
 **Doc picker**:
-The agent that chooses which docs a review reads beyond the instruction files: each doc an agent working in the repo would read because a doc it already read points it there.
+The agent that chooses which docs a review reads beyond the instruction files. The wizard serves it a few docs at a time, starting with the instruction files, and for each it answers which docs a coding agent would read because that doc points there, until every doc found is read.
 
-**Pick**:
-One doc the doc picker chose, with the doc that points to it and the text that does, copied from one line.
+**Pointer**:
+A doc the doc picker names in its answer for a doc it was served, with the text in that doc that points there, copied from one line.
 
 **Reason**:
-Why an agent would read a doc: the paths an instruction file applies to, or the text a pick quotes.
+Why the review reads a doc: the paths an instruction file applies to, or a pointer to it. A doc gets a reason for each pointer to it.
 
 **Served doc**:
 A doc the wizard printed through `doc`. A unit's answer is taken only once every doc in the unit was served.
