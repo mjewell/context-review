@@ -1,5 +1,5 @@
-name: pack-review review
-description: Review a PR against the repo's context packs. claude-code-action runs the pack-findings skill on the PR's range, as a local review does, and a script turns the findings the skill's wizard built into the artifact pack-review-report, for the pairing and post actions. Run it in a job with only contents read.
+name: context-review review
+description: Review a PR against the repo's context packs. claude-code-action runs the context-findings skill on the PR's range, as a local review does, and a script turns the findings the skill's wizard built into the artifact context-review-report, for the pairing and post actions. Run it in a job with only contents read.
 inputs:
   head:
     description: The PR's head commit to review, from the pr job.
@@ -41,15 +41,15 @@ runs:
         BASE: ${{ inputs.base }}
         HEAD: ${{ inputs.head }}
         MODEL: ${{ inputs.model }}
-      # The wizard keeps its runs in TMPDIR/pack-review-runs and has agents write answers in
-      # TMPDIR/pack-review-answers. So the review gets a new folder outside the checkout as its TMPDIR, and the agent
-      # may write only in pack-review-answers, which has to exist before it starts. The report reads the findings from
-      # pack-review-runs. No path the PR controls decides where either is.
+      # The wizard keeps its runs in TMPDIR/context-review-runs and has agents write answers in
+      # TMPDIR/context-review-answers. So the review gets a new folder outside the checkout as its TMPDIR, and the agent
+      # may write only in context-review-answers, which has to exist before it starts. The report reads the findings from
+      # context-review-runs. No path the PR controls decides where either is.
       run: |
-        temp=$(mktemp -d "$RUNNER_TEMP/pack-review-temp.XXXXXX")
-        mkdir "$temp/pack-review-runs" "$temp/pack-review-answers"
+        temp=$(mktemp -d "$RUNNER_TEMP/context-review-temp.XXXXXX")
+        mkdir "$temp/context-review-runs" "$temp/context-review-answers"
         echo "temp=$temp" >> "$GITHUB_OUTPUT"
-        node "$GITHUB_ACTION_PATH/../start.ts" --base "$BASE" --head "$HEAD" --answers "$temp/pack-review-answers" \
+        node "$GITHUB_ACTION_PATH/../start.ts" --base "$BASE" --head "$HEAD" --answers "$temp/context-review-answers" \
           --model "$MODEL"
     - name: Review
       id: review
@@ -79,7 +79,7 @@ runs:
         BASE: ${{ inputs.base }}
         BASE_REF: ${{ inputs.base-ref }}
         HEAD: ${{ inputs.head }}
-        RUNS: ${{ steps.prepare.outputs.temp }}/pack-review-runs
+        RUNS: ${{ steps.prepare.outputs.temp }}/context-review-runs
       # One run of the wizard reached its findings. Any other count means the review didn't finish, or ran twice.
       run: |
         found=$(find "$RUNS" -mindepth 2 -maxdepth 2 -name findings.json)
@@ -88,16 +88,16 @@ runs:
           echo "::error::The review left findings from $count runs of the wizard in $RUNS, not 1, so it didn't finish or ran twice. Its log above shows how far it got."
           exit 1
         fi
-        node "$GITHUB_ACTION_PATH/../change.ts" --base "$BASE" --head "$HEAD" shown > "$RUNNER_TEMP/pack-review-shown.json"
-        mkdir "$RUNNER_TEMP/pack-review-report"
+        node "$GITHUB_ACTION_PATH/../change.ts" --base "$BASE" --head "$HEAD" shown > "$RUNNER_TEMP/context-review-shown.json"
+        mkdir "$RUNNER_TEMP/context-review-report"
         node "$GITHUB_ACTION_PATH/../report.ts" --base "$BASE" --base-ref "$BASE_REF" --head "$HEAD" \
-          --findings "$found" --shown "$RUNNER_TEMP/pack-review-shown.json" \
-          --out "$RUNNER_TEMP/pack-review-report/report.json"
+          --findings "$found" --shown "$RUNNER_TEMP/context-review-shown.json" \
+          --out "$RUNNER_TEMP/context-review-report/report.json"
     - name: Save the report
       # v7.0.2, pinned by commit since a tag can move.
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: pack-review-report
-        path: ${{ runner.temp }}/pack-review-report/report.json
+        name: context-review-report
+        path: ${{ runner.temp }}/context-review-report/report.json
         if-no-files-found: error
         retention-days: 1

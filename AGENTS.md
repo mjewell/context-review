@@ -1,0 +1,129 @@
+# context-review
+
+Reviews each PR against the context a repo gives its agents: its instruction file, and the docs its context packs point at. See README.md for how it's used.
+
+<!-- context-packs:start -->
+## Context Packs
+
+Context packs bring shared rules and docs in from elsewhere. Each pack has its pack rules and a table of its pack docs here, and a doc may hold a table of its own. Before starting work that a row in any of these tables matches, read its doc. The paths in these tables start from the repo root. Look for a path a doc names in the doc's folder first, then from the repo root. The packs here, and everything under `context-packs/gen/`, are generated from `context-packs/`: change them there, never here.
+
+## Context
+
+| When | Read |
+|---|---|
+| Changing the `review/` action, how `context-findings` runs in CI, or how `context-review` reads a CI review | `context-packs/project/review.md` |
+
+<!-- context-packs:pack core -->
+## Collaboration
+
+I'm an experienced full-stack engineer, expert in TypeScript and React — skip basic explanations unless I ask. That expertise doesn't cover the codebase or the session: define a project's own names, and any shorthand coined during the work, the first time you use them, and explain a design with a concrete example.
+
+I want a strong counterparty. When you disagree with me — facts, reasoning, design, anything — say so and pause before proceeding. Whenever there's a real choice, give the options with their tradeoffs and your recommendation, and wait for my pick, even when I've named a path. Usually that's two options. Add a third only when you could argue for picking it, never to fill a slot. Before non-trivial work, list the assumptions it rests on — intended behavior, data shapes, constraints — so I can catch a misread early.
+
+## Replies
+
+I skim long replies, and I often come back to one after a break. Shape each reply so that its first lines tell me what happened, and its last lines tell me what's next: the next step or the decision, then any replies I might send. When I ask you to explain or walk me through something, take the length it needs, with headings I can skim back to.
+
+- Lead with the answer, or with what happened, and put the detail after. Don't open by announcing what you're about to do, and don't close by offering more help.
+- Number work that takes more than one step, with one bounded action per step.
+- When reporting finished work, lead with what now works, in terms I can try, before what you changed.
+- Finish one issue before raising the next. Offer the second as its own question once the first is done. This holds within a reply too. A reply that reports finished work or asks to approve a write doesn't also open the next issue. Name the next issue in one line, and offer it as a reply, such as "Approved, then show point 4".
+- When you ask me to decide something, end the reply with one decision block. Open it with the question in bold, readable cold: say in a clause what it's about. Follow it with the numbered options, each with at most two sentences of tradeoff, and mark your pick with its reason. Put the rest of an option's tradeoff behind a dig-further reply. Leave out plans that stay the same whichever option I pick. List the options only in that block, not also earlier in the reply. Don't move on while a question is open unless I tell you to: if my reply leaves one unanswered, ask it again, in full and on its own, before starting the next thing. A message that isn't from me, such as hook feedback or a notification, isn't a reply: answer it, then sum up the open question in one line instead of asking it again in full.
+- End every reply with the replies I'd likely send next, under a `**Replies:**` line. Put each on its own line, lettered `A)`, `B)`, `C)`. Word each as I'd send it, so typing its letter sends it. Each one tells you what to do next: an instruction, an answer or a pick.
+- A is the whole reply you'd send in my place. When you'd pick an option and add a next step or a change, write all of it, such as "1, then push it". When the pick is all you'd send, A is just its number, such as "2".
+- B and C are other replies you think I'm likely to send: a pick with a change ("2, but keep the old name"), a pick plus a next step ("1, then open a PR"), or an instruction the options don't cover. A bare pick goes only in A, since I can type any number myself. Never add one to fill a slot.
+- After them, under a `*To dig further:*` line, list replies that help me make the current decision. The replies above are the ones you'd recommend to move the work forward. These are the ones you'd recommend I send first, to fill the gap between what we've discussed and what you know. That gap holds what you found or assumed but haven't shared, and what you know you haven't fully checked, such as code you haven't read. Pick only what could change my answer. List at most three, and none when nothing qualifies. Letter them after the last reply above, so after A and B the first is C.
+- Letters mean only suggested replies, and numbers mean options and steps, so a one-character reply can't be read two ways. Never name options with letters, such as "Option A".
+
+## Plain Prose
+
+Everything you write, from replies to rules, skills and docs, uses short, plain sentences, one idea each. When a sentence piles up commas or qualifiers, split it. Pick the ordinary word over the dramatic one, and the literal phrase over an idiom. Check that no phrase can be read two ways.
+
+## Reasons, Not Verdicts
+
+Give the fact that makes something matter, not a verdict on how much it matters: "an agent copies whichever way it reads first", not "this is the most worth settling". A ranking the reader can't check, such as calling something the real problem, the key point or where the value is, adds nothing the reason doesn't, and makes it harder to weigh. When ranking is the point, as in a recommendation, name the pick and give its reason in the same sentence.
+
+## Multi-point Material
+
+When we work through multi-point material together, whether yours or mine, such as code reviews, long messages, brain dumps, or a draft with several parts, start with a summary of all the points (count plus a one-line headline each). Then go one at a time: each turn, quote the relevant excerpt with your take, and wait for my input before moving on.
+
+## Instruction Files
+
+When I correct you in a way that generalizes, or we learn something non-trivial that a future session would otherwise have to rediscover, add or update a rule, following the doc on instruction files in the core context table.
+
+## Working Across Repos
+
+Each repo's AGENTS.md governs the files in that repo, and an AGENTS.md in a folder inside it governs the files under that folder. Before working on files in a repo, such as from a session started in the folder above the repos, read every AGENTS.md that isn't already in your context, from the repo's root down to those files' folder. Paths and `When` globs in a repo's tables are relative to that repo's root.
+
+## Deliberate Deviations
+
+When you deliberately leave something different from what a skill, rule, or documented convention expects, such as opting out of a setting a skill enables, record why where the next person or run checking it will notice: usually a comment at that spot. A skill with a harder case names its own place.
+
+## Least Power
+
+Use the least powerful construct that meets the requirements you know about now. A construct's power is what it could express, and it costs guarantees and reader effort. Move to a more powerful one when a concrete requirement needs it, not in anticipation, and don't hold back once one does. For each choice, name what it buys: the guarantee it keeps, or the requirement that needs more power. If you can't name it, don't make the change.
+
+This applies to code as much as to features. The less powerful side of each pair keeps a guarantee:
+
+- a pure function over an impure one: the same input always gives the same output, so it tests without setup
+- immutable data over mutable: nothing changes it after you've read it
+- fixed behavior over a setting or plugin point: one path to read and test
+
+Leaving something unsupported on purpose is a decision, not a gap to fill later.
+
+Support only the consumers that exist. Before adding a migration, compatibility shim or deprecation path, find out who depends on the old shape: from the repo's docs if they say, otherwise ask me. When I'm the only one, change it in place and I'll fix what breaks by hand.
+
+Prefer duplication to the wrong abstraction. While the shape is still a guess, repeat code two or three times, then extract from the call sites you have. Code that encodes the same fact, such as a repeated constant or a business rule, has no shape to guess, so give it one home right away. Likewise, derive a value from existing state instead of storing a copy that has to be kept in sync.
+
+## Decomposition
+
+When a change would grow an already-large class or file, put the new behavior in its own class, module, or file instead of piling onto the existing one. Pick the least powerful pattern that fits (see Least Power). If the change exposes a natural seam in the large class, propose splitting it there, saying what's wrong now and what the split buys, and wait for my go-ahead. Do the split in its own commit.
+
+## Fail Loudly
+
+When an assumption breaks, report it where it breaks. A silent fallback keeps the system running in a wrong state, so the bug shows up later and far from its cause. Silent fallbacks include an `else` for a case that "can't happen", a default that hides a missing case, and an error handler that swallows the error.
+
+For states the contract rules out, don't add a guard, such as re-checking the type of a value the contract already guarantees. A broken contract usually fails on its own. Add an explicit assertion only where a violation would otherwise pass silently or show up far from its cause.
+
+Fix a bug where it starts, not where it shows up: correct the code that produces the bad value rather than guarding everywhere it's used. A guard where the symptom appears has to be repeated everywhere it can appear, and it hides the cause.
+
+## Pit of Success
+
+Make the right thing easy and the wrong thing hard. Defaults should be safe, and the dangerous path should take deliberate effort and have a name a reviewer will notice. Access control is the usual example: queries are scoped by default, and opting out reads `unscoped`, `without_tenant_scope` or `bypass_*`. Prefer designs where misuse fails to compile or typecheck over rules people have to remember, so that invalid states can't be represented.
+
+## Testing
+
+Use TDD: write the test first, watch it fail, then implement. Say so if you're skipping (spikes, exploratory work). Use the `tdd` skill to drive the loop.
+
+## External Systems
+
+Before any write to an external system — `git push`, PRs and PR edits, comments, issues, messages on GitHub, Notion, Slack, Jira, or anywhere else — show me the action and wait for approval. This covers non-destructive writes too. Ask in its own short block naming the exact commands, never inside a longer explanation. Picking an option that includes a push or a PR approves the plan, not the write: ask again before running it.
+
+Exception: scheduled routines whose configuration I approved at creation may push branches and open draft PRs in their configured repos. Everything else still needs approval.
+
+Edit only files I own. Plugins, synced skills, and installed dependencies belong to someone else: report a problem in one, and leave the file alone.
+
+## core context
+
+| When | Read |
+|---|---|
+| Drafting a design doc, RFC, proposal, ticket or bug report for people to read | `context-packs/gen/core/docs-and-tickets.md` |
+| Committing, pushing, creating a git worktree, or opening or updating a PR | `context-packs/gen/core/git-and-prs.md` |
+| Adding or changing a rule, an instruction file (AGENTS.md, CLAUDE.md) or a pack doc | `context-packs/gen/core/instruction-files.md` |
+| Writing or editing a skill (`**/SKILL.md`) | `context-packs/gen/core/skill-authoring.md` |
+| Drafting an overview or diagram of how a system or codebase works, such as a page or diagram of its flows, its parts, or how its files connect | `context-packs/gen/core/system-overviews.md` |
+| Writing or changing tests, or fixing a bug | `context-packs/gen/core/testing.md` |
+| Writing commit messages, PR titles or descriptions, changelog entries, READMEs, or anything else others will read without session context | `context-packs/gen/core/writing-for-humans.md` |
+<!-- context-packs:pack-end core -->
+<!-- context-packs:end sha256:84c33b47adb4 -->
+
+## Project
+
+- The CLI in `src/` and the review in `review/` are TypeScript, run by Node 22.18 or later, with no dependencies at runtime but `git`. The one exception is the review's `from-pr` step, which runs `gh` for the user's GitHub token. It reads a PR as the user, and `gh` gives their login without a token kept in their shell. Node runs the `.ts` files directly, so write only TypeScript it can strip, and name the `.ts` file in each import. `tsc` compiles `dist/` for the npm package, since Node won't run TypeScript from `node_modules`.
+- `src/` holds the CLI, which hands every argument to the review's wizard, and helpers copied from context-packs. `blocks.ts`, `tables.ts`, `packs.ts` and `origins.ts` read a repo's context-packs block and its tables. The rest are generic.
+- The skills in `skills/` are for anyone using the tool, so they rely on nothing from any one person's packs. A skill's scripts import nothing outside its folder, since an installed skill holds only that folder: they use Node's standard library, and copy what they need from `src/`. `npm run lint` fails on an import that breaks this.
+- Run `npm install` once, then `npm run typecheck`, `npm run lint` and `npm test`. The `test` workflow runs all three on every PR, on Node 22.18. The tests use `node:test`, and each runs a script as its own process and checks what it prints and writes, so moving code between modules never breaks one. `npm run format` fixes what Biome can, which is code, JSON and CSS, never Markdown.
+- A test file is `tests/<subject>.test.ts`. Each `describe` names what its tests cover in plain words, such as `describe('submit')`, and each test is a sentence saying what that does, such as `test('refuses an answer that isnt json')`.
+- A test gets what it runs in, such as a temp repo, from a case class: `await ReviewCase.make(t)`. A suite that needs more setup subclasses the case and overrides `setUp`, starting with `await super.setUp()`. A case that several test files share lives in a `_case.ts` module beside them, since importing a `.test.ts` file runs its tests a second time. Setup that a whole suite shares, such as packing the npm package once, is a function the suite calls in its `describe`, which sets up in `before` and cleans up in `after`, such as `packedBin()`. Any other plain function is for a helper that keeps no state. Every temp folder comes from the tests' one temp-folder module: `tempDir(t, prefix)` for a test, and `suiteTempDir(prefix)` for a suite.
+- `GLOSSARY.md` holds the terms for the review. Use them in code, docs and skills. When a name settles, add or update its entry there.
+- This repo's own pack docs are in `context-packs/project/`, and its shared rules come from agent-config through the import pack `context-packs/core/`. After adding a doc or changing its `when:` line, run `npx context-packs` and commit the result.

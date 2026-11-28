@@ -1,0 +1,35 @@
+{
+  "name": "context-review",
+  "version": "0.1.0",
+  "description": "Review each PR against the context a repo gives its agents",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "context-review": "bin/context-review.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "review/prompts"
+  ],
+  "scripts": {
+    "typecheck": "tsc",
+    "lint": "biome check",
+    "format": "biome check --write",
+    "test": "node --test 'tests/*.test.ts'",
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "tsc -p tsconfig.build.json"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mjewell/context-review.git"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.6",
+    "@types/node": "22.20.5",
+    "typescript": "7.0.2"
+  }
+}

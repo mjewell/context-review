@@ -1,7 +1,7 @@
 /** GitHub's API, as the review scripts use it. Reads the token, the repo and the API's URLs from the variables GitHub Actions sets. */
 
-// Ends every comment pack-review writes, so its own comments can be told from others the same token wrote.
-export const MARKER = '<!-- pack-review -->';
+// Ends every comment context-review writes, so its own comments can be told from others the same token wrote.
+export const MARKER = '<!-- context-review -->';
 export const PAGE = 100;
 
 const PULL_REQUEST = `
@@ -14,7 +14,7 @@ query PullRequest($owner: String!, $name: String!, $number: Int!) {
   }
 }`;
 
-/** GitHub refused a request, or answered with more than pack-review reads. code is the HTTP status, if any. */
+/** GitHub refused a request, or answered with more than context-review reads. code is the HTTP status, if any. */
 export class GitHubError extends Error {
   readonly code: number | null;
 
@@ -102,7 +102,7 @@ export async function rest<T = unknown>(path: string): Promise<T> {
 /** A list's items, refusing one with another page, since a review that silently missed some would be wrong. */
 export function nodes<T>(connection: Connection<T>, listing: string): T[] {
   if (connection.pageInfo.hasNextPage) {
-    throw new GitHubError(`The PR has more than ${PAGE} ${listing}, and pack-review reads only one page of them.`);
+    throw new GitHubError(`The PR has more than ${PAGE} ${listing}, and context-review reads only one page of them.`);
   }
   return connection.nodes;
 }
@@ -117,12 +117,12 @@ export async function pullRequest(number: number): Promise<PullRequest> {
   return { ...pr, comments: nodes(pr.comments, 'comments') };
 }
 
-/** Whether pack-review wrote the comment: the token's identity wrote it, and it ends with the marker. */
+/** Whether context-review wrote the comment: the token's identity wrote it, and it ends with the marker. */
 export function own(comment: { readonly viewerDidAuthor: boolean; readonly body: string }): boolean {
   return comment.viewerDidAuthor && comment.body.trimEnd().endsWith(MARKER);
 }
 
-/** A comment as pack-review posts it: marked as Claude's for people, and as pack-review's for the next run. */
+/** A comment as context-review posts it: marked as Claude's for people, and as context-review's for the next run. */
 export function signed(body: string): string {
   return `🤖 ${body}\n\n${MARKER}`;
 }

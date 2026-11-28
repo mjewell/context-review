@@ -19,7 +19,7 @@ function gitWithIndex(index: string, ...args: string[]): string {
  * staged or not, and untracked files.
  */
 export function snapshot(): string {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-review-index-'));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'context-review-index-'));
   try {
     const index = path.join(folder, 'index');
     gitWithIndex(index, 'read-tree', 'HEAD');
@@ -32,7 +32,7 @@ export function snapshot(): string {
       '-p',
       'HEAD',
       '-m',
-      'Uncommitted changes, as pack-review reviews them',
+      'Uncommitted changes, as context-review reviews them',
     );
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });

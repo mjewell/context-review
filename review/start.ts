@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Write the review job's prompt and claude_args as step outputs. Its agent runs the pack-findings skill on the
+ * Write the review job's prompt and claude_args as step outputs. Its agent runs the context-findings skill on the
  * reviewed range, as a local review does, so both run the wizard the same way. It asks for the checkout CLI, so the
  * wizard is the pinned commit's, like the rest of the review's code.
  */
@@ -26,7 +26,7 @@ const args = parse(
         dest: 'answers',
         metavar: 'ANSWERS',
         required: true,
-        help: "the wizard's pack-review-answers " + 'folder, the one place the agent may write, made already',
+        help: "the wizard's context-review-answers " + 'folder, the one place the agent may write, made already',
       },
       {
         flag: '--model',
@@ -42,7 +42,7 @@ const args = parse(
 try {
   output(
     'prompt',
-    `Use the pack-findings skill on the commit range ${args.base}..${args.head}, with the checkout CLI.`,
+    `Use the context-findings skill on the commit range ${args.base}..${args.head}, with the checkout CLI.`,
   );
   output('claude-args', reviewer(args.answers!, args.model!));
 } catch (error) {

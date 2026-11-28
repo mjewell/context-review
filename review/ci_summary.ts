@@ -1,6 +1,6 @@
 /**
  * The summary a CI review posted on a PR, read for a local run with the user's own GitHub login. That login isn't the
- * token's identity that posted it, so a comment counts as pack-review's when the workflow's bot wrote it and it ends
+ * token's identity that posted it, so a comment counts as context-review's when the workflow's bot wrote it and it ends
  * with the marker, rather than by viewerDidAuthor as CI's own steps tell it.
  */
 import { spawnSync } from 'node:child_process';
@@ -51,7 +51,7 @@ function token(): string {
   return run.stdout.trim();
 }
 
-/** The PR's head and base branch now, and the report in pack-review's summary on it. */
+/** The PR's head and base branch now, and the report in context-review's summary on it. */
 export async function read(
   target: Pr,
   bot: string,
@@ -67,7 +67,7 @@ export async function read(
   const withBlocks = comments.filter((comment) => blocks(comment));
   if (!withBlocks.length) {
     throw new Refused(
-      "The PR has no summary from pack-review, so CI hasn't reviewed it. Find the findings here with pack-findings.",
+      "The PR has no summary from context-review, so CI hasn't reviewed it. Find the findings here with context-findings.",
     );
   }
   const byBot = (comment: SummaryComment) => comment.author?.login === bot;
@@ -81,8 +81,8 @@ export async function read(
         `${marked(comment) ? 'ends' : "doesn't end"} with the marker\n`,
     );
     throw new Refused(
-      `Stop, and show the user this: pack-review's summary is one comment by ${bot}, with one findings block, that ` +
-        "ends with pack-review's marker. The PR's comments with a findings block don't fit that:\n" +
+      `Stop, and show the user this: context-review's summary is one comment by ${bot}, with one findings block, that ` +
+        "ends with context-review's marker. The PR's comments with a findings block don't fit that:\n" +
         lines.join('').trimEnd(),
     );
   }
@@ -92,14 +92,14 @@ export async function read(
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
     throw new Refused(
-      "Stop, and show the user this: pack-review's summary on the PR holds no JSON this version can read after its " +
+      "Stop, and show the user this: context-review's summary on the PR holds no JSON this version can read after its " +
         `findings block's title: ${error.message}.`,
     );
   }
   const broken = reportErrors(report);
   if (broken.length) {
     throw new Refused(
-      "Stop, and show the user this: pack-review's summary on the PR doesn't fit the findings this version of the " +
+      "Stop, and show the user this: context-review's summary on the PR doesn't fit the findings this version of the " +
         `review reads, so CI may have run another version:\n${broken.map((line) => `  ${line}`).join('\n')}`,
     );
   }

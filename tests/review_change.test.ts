@@ -31,7 +31,7 @@ class ChangeCase extends GitCase {
   protected override async setUp(): Promise<void> {
     await super.setUp();
     this.base = this.commit('Add the instruction file', { 'AGENTS.md': AGENTS });
-    this.env = withoutGit({ TMPDIR: tempDir(this.t, 'context-packs-runs-') });
+    this.env = withoutGit({ TMPDIR: tempDir(this.t, 'context-review-runs-') });
   }
 
   /** A wizard step for the change from the base to the head, starting the run on the first. */

@@ -42,7 +42,7 @@ export interface Finding {
 }
 
 /**
- * A finding as CI's summary carries it: thread is the review thread pack-review opened for it on an earlier run, and
+ * A finding as CI's summary carries it: thread is the review thread context-review opened for it on an earlier run, and
  * commentary sums up what that thread's replies say about it. Either is null when there's none.
  */
 export interface CiFinding extends Finding {

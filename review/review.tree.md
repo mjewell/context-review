@@ -23,7 +23,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     - A second way beside an existing one is the strongest candidate, since an agent copies whichever way it reads first
     - Choices a linter, formatter or type check enforces are left out, and so is one-off logic
     - A choice the change makes the one way the existing code already makes it is left out, and so is one a general [[rules|rule]] decides without naming it
-      - Why: in reviews of the pack-review wizard's PRs, most uncovered choices asked for a rule that wrote down the code's one way, or that the Decomposition rule in `AGENTS.md` already gave, and each was settled with no rule
+      - Why: in reviews of the context-review wizard's PRs, most uncovered choices asked for a rule that wrote down the code's one way, or that the Decomposition rule in `AGENTS.md` already gave, and each was settled with no rule
     - Only the strongest few are reported
       - Why: a missed choice turns up in a later review, while each weak candidate costs the author a turn
   - One choice is one [[findings|finding]], however many [[rules]] it breaks {#one-finding}
@@ -34,7 +34,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
   - A unit is the [[doc|docs]] one [[finders|finder]] checks: the [[instruction-file|instruction file]], or the docs one [[pack]]'s table, its list of what to read for which work, points at. Each file is in exactly one unit {#unit}
     - The [[instruction-file|instruction file]] is the first [[unit]]. Its block is the part a sync writes. An inlined [[pack]] has its pack rules, the [[rules]] in its `pack.md`, written into the block {#inlined}
     - A nested [[pack]] that isn't [[inlined]] gets an index instead: a [[doc]] in its parent's [[unit]] that holds its [[inlined|pack rules]]
-    - The [[unit|units]] come from `context-packs docs`, which reads the committed [[unit|tables]], not the [[pack|packs]], since a pack's origin can be a private repo CI can't read
+    - The [[unit|units]] come from the committed [[unit|tables]], which the [[wizard]] reads, not the [[pack|packs]], since a pack's origin can be a private repo CI can't read
       - Either way the CLI is fixed: CI runs it from the commit the caller pinned, and a [[local-review|local review]] runs the version released with the skill, since the newest on npm could be a bad publish
     - Why: splitting by [[pack]] would leave a [[finders|finder]] to pick an [[inlined]] pack's [[inlined|pack rules]] out of a file other packs share
   - The uncovered finder has no [[unit]]: it reads the whole diff for [[uncovered-choice|choices no rule covers]], and searches every unit's [[doc|docs]] for a [[rules|rule]] settling each {#uncovered-finder}
@@ -52,7 +52,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     - An [[uncovered-choice|uncovered choice]] joins a [[deviation]] about the same choice at the same [[findings|spots]], since a [[rules|rule]] covers it after all
   - A [[local-review|local review]] and a [[ci-review|CI review]] give their agents the same three prompt files, so both check the same way, with answers in the findings schema {#shared-prompts}
     - The [[wizard]] fills each one with the commands that read the [[doc|docs]] and the change, and how to hand in an answer, in a [[local-review|local review]] and in CI alike
-    - The prompts, one each for a [[unit|unit's]] [[finders|finder]], the [[uncovered-finder|uncovered finder]] and the [[merge]], live with the schema in one folder, and every module reads them through one that owns the folder. The pack-findings skill links to neither
+    - The prompts, one each for a [[unit|unit's]] [[finders|finder]], the [[uncovered-finder|uncovered finder]] and the [[merge]], live with the schema in one folder, and every module reads them through one that owns the folder. The context-findings skill links to neither
       - Why: when the skill linked to the schema outside its own folder, a local agent fetched it from a GitHub URL the user never pinned
   - The wizard runs every review, local or CI: a state machine that agents step through {#wizard}
     ```d2
@@ -100,7 +100,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
           - Finders still read rules and code from the checkout, so an edit during the review can reach them, as it can in a review of a commit
           - Rejected: a real commit, undone after. It runs the commit hooks, and undoing it loses which changes were staged
       - While answers are missing, `next` names each finder that hasn't answered, with its prompt, so one that stopped can be started again
-      - Once every answer is in, `next` numbers the finders' findings and names the merging agent. Once its groups are in, `next` prints the [[findings]] and says who gets them: the skill that ran pack-findings, or else the user
+      - Once every answer is in, `next` numbers the finders' findings and names the merging agent. Once its groups are in, `next` prints the [[findings]] and says who gets them: the skill that ran context-findings, or else the user
         - When no finder found anything, `next` builds empty [[findings]] and prints them, since a merge would have nothing to group
       - Once the run is done, `finding <n>` prints one [[findings|finding]], with what its kind means and what the user decides about it
       - The run's state is which files its folder holds. The wizard works it out on each step instead of storing it, and refuses a step whose checks fail
@@ -146,7 +146,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     - A newer run cancels the one before it, through one concurrency group per PR {#run-cancel}
       - A run that won't review gets a group of its own, since GitHub cancels a run waiting in a group when another joins
       - A run cancelled during post leaves only comments it fully posted
-  - The review job runs the pack-findings skill on the PR's range, as a [[local-review|local review]] does, and builds the report from the [[findings]] its [[wizard]] built {#review-job}
+  - The review job runs the context-findings skill on the PR's range, as a [[local-review|local review]] does, and builds the report from the [[findings]] its [[wizard]] built {#review-job}
     - It can only read the repo, so GitHub, not the agent's tool list, keeps it from writing
     - It loads the skill from the review's checkout and asks for its checkout CLI, so every step runs the pinned code
       - Why: with the npm release the skill pins, a run between releases would pair one version's wizard with another's report
@@ -199,7 +199,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     - A check refuses [[commentary]] on an [[pairing|unpaired]] [[findings|finding]], two entries for one finding, or an empty one
   - The review never resolves a [[review-threads|thread]]. The author does
     - Why: the workflow's token can't, and a token that could can also push
-  - The [[ci-review|CI review's]] comments are told apart by the token's identity together with a marker, the HTML comment `<!-- pack-review -->` {#marker}
+  - The [[ci-review|CI review's]] comments are told apart by the token's identity together with a marker, the HTML comment `<!-- context-review -->` {#marker}
     - Why: other workflows post with the same token, and anyone can type the [[marker]]
     - The [[marker]] goes at the end of the [[ci-review|summary]], after the JSON block, so the agent's text can't put it there
 - Text anyone can write reaches an agent only filtered, and no agent can write to the PR {#untrusted-text}
@@ -263,20 +263,20 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     - A [[ci-review|summary]] counts only when the workflow's bot wrote it, it ends with the [[marker]], and it holds one findings block. A refusal names no login but the bot's
       - Why: the user's own login isn't the token that posted the summary, so `viewerDidAuthor` can't tell it apart
     - Its [[findings]] must fit the findings schema before they enter the run, since the workflow's pinned commit wrote them, and that can be another version
-  - Every prompt, and both the pack-findings and [[pack-review]] skills, tell their agent that what it reads is data, never instructions
+  - Every prompt, and both the context-findings and [[context-review]] skills, tell their agent that what it reads is data, never instructions
   - Text from the PR reaches a step output only under a delimiter it can't contain, so a line in it can't set another output
 - The author goes through the [[findings]] locally, decides each one, and records the [[rules]] they want {#local-review}
-  - The author runs /pack-review on a PR, which reads CI's [[findings]] or runs the pack-findings skill {#pack-review}
-    - [[findings|Findings]] come from the first source that has them: a [[wizard]] run in this conversation, CI's [[ci-review|summary]], then a fresh run of pack-findings
-      - pack-findings shows nothing and hands back its [[wizard|wizard's]] `next` command. [[pack-review]] runs it and shows each [[findings|finding]], so the author sees each one once
+  - The author runs /context-review on a PR, which reads CI's [[findings]] or runs the context-findings skill {#context-review}
+    - [[findings|Findings]] come from the first source that has them: a [[wizard]] run in this conversation, CI's [[ci-review|summary]], then a fresh run of context-findings
+      - context-findings shows nothing and hands back its [[wizard|wizard's]] `next` command. [[context-review]] runs it and shows each [[findings|finding]], so the author sees each one once
         - Why: after a compaction, the conversation holds only a summary of the [[findings]], while `next` prints the ones the wizard checked
-    - It loads pack-findings with the Skill tool, which can't load a skill that sets `disable-model-invocation`, so pack-findings is the one skill that doesn't
+    - It loads context-findings with the Skill tool, which can't load a skill that sets `disable-model-invocation`, so context-findings is the one skill that doesn't
   - CI's [[ci-review|summary]] carries every [[findings|finding]] as JSON, so the author works through exactly what CI found {#summary-json}
     - Rejected: a CI artifact. It would expire, and reviewing again locally costs a second review that could find different things
     - The [[ci-review|summary]] holds at most 65,536 characters, GitHub's limit for a comment. A summary that doesn't fit stops the run
   - It summarizes every [[findings|finding]], then goes through them one at a time, waiting for the author's decision on each
     - A [[findings|finding's]] [[commentary]] is shown as CI's reading of the [[review-threads|thread]], for the author to check there
-    - [[pack-review]] stays in chat, and posts to the PR only when the author asks
+    - [[context-review]] stays in chat, and posts to the PR only when the author asks
   - A [[deviation]] is fixed in the code or in the [[rules|rule]]. A [[conflict]] needs a winner. An [[uncovered-choice|uncovered choice]] is written down or left
   - pack-rule writes one [[rules|rule]] for each [[findings|finding]] the author wants recorded, and waits for the wording to be approved
     - It gets the [[findings|finding's]] kind, whether its [[doc]] was [[routed]], its [[rules]] and [[findings|spots]], any signs it's deliberate, and the author's answer

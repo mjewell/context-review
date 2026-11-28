@@ -11,7 +11,7 @@ function printed(stdout: string): unknown {
 }
 
 /**
- * pack-review goes through the findings one at a time. finding prints one, with what its kind means and what the user
+ * context-review goes through the findings one at a time. finding prints one, with what its kind means and what the user
  * decides about it, so the agent has the kind's text whichever way the findings came.
  */
 describe('one finding', () => {

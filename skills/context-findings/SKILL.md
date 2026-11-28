@@ -1,12 +1,12 @@
 ---
-name: pack-findings
-description: Find where a PR, branch, commit range or uncommitted changes deviate from a repo's context packs, whether each rule's `when` reached the work, and the choices it makes that no rule covers. Run by the `pack-review` skill, which goes through the findings with the user.
+name: context-findings
+description: Find where a PR, branch, commit range or uncommitted changes deviate from a repo's context packs, whether each rule's `when` reached the work, and the choices it makes that no rule covers. Run by the `context-review` skill, which goes through the findings with the user.
 argument-hint: "[PR number or owner/repo#number, branch, commit range, or uncommitted changes] [checkout]"
 # Each finder runs the wizard many times, and they start in the turn that invoked this skill, so this grant keeps
 # their calls from asking. It ends with that turn, so the orchestrator's later calls ask, unless the session allows the
 # command at startup, as a headless run does. The checkout CLI isn't granted, since its path is known only once the
 # skill loads: CI allows it at startup.
-allowed-tools: Bash(npx context-packs@0.12.0 review:*)
+allowed-tools: Bash(npx context-review@0.1.0:*)
 ---
 
 # Pack findings
@@ -16,13 +16,13 @@ Done when:
 - the review's wizard said it's done, after every finder it named answered and the merge built the findings from their answers;
 - the findings went where the wizard's last step said.
 
-This checks the change only against what the repo's packs and instruction file say. Bugs, and whether the change does what it set out to do, are for other reviews. Deciding what to do about each finding is for `pack-review`.
+This checks the change only against what the repo's packs and instruction file say. Bugs, and whether the change does what it set out to do, are for other reviews. Deciding what to do about each finding is for `context-review`.
 
 Each finding is a deviation from a written rule, a conflict between two rules, or an uncovered choice that no rule settles.
 
 ## The CLI
 
-Every command below runs the CLI as `npx context-packs@0.12.0`, the version this skill was written for. When you were asked for the `checkout` CLI, run it from the checkout this skill was loaded from instead: `node <repo>/src/cli.ts`, where `<repo>` is this skill's base directory without its last two parts, `/skills/pack-findings`. Write that path out in full, with no `..` and no shell variable. CI asks for the `checkout` CLI, so a CI review runs the code of the commit its workflow pinned.
+Every command below runs the CLI as `npx context-review@0.1.0`, the version this skill was written for. When you were asked for the `checkout` CLI, run it from the checkout this skill was loaded from instead: `node <repo>/src/cli.ts`, where `<repo>` is this skill's base directory without its last two parts, `/skills/context-findings`. Write that path out in full, with no `..` and no shell variable. CI asks for the `checkout` CLI, so a CI review runs the code of the commit its workflow pinned.
 
 ## 1. Pin the diff
 
@@ -37,7 +37,7 @@ The review reads the packs and the existing code from the checkout, so a change 
 The wizard runs the review, so a local review and a CI review check the same way. Start it with this command, with the base and head from step 1 and the CLI from [The CLI](#the-cli) in both places, as one Bash call written out in full, with no shell variables:
 
 ```bash
-npx context-packs@0.12.0 review init --base <base> --head <head> --command "npx context-packs@0.12.0 review"
+npx context-review@0.1.0 init --base <base> --head <head> --command "npx context-review@0.1.0"
 ```
 
 For uncommitted changes, pass `--uncommitted` in place of `--head <head>`.

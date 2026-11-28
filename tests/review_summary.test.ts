@@ -50,7 +50,7 @@ class SummaryCase extends ReviewCase {
     const report = await this.report('main', head);
     if (report.status) return report;
     fs.writeFileSync(path.join(this.root, 'paired.json'), JSON.stringify({ pairs, commentary }));
-    // Each pair names one of pack-review's threads, as the pairing job checked.
+    // Each pair names one of context-review's threads, as the pairing job checked.
     this.github.responses.Threads = ok({
       repository: { pullRequest: { reviewThreads: connection(pairs.map((pair) => reviewThread(pair.thread))) } },
     });
@@ -116,11 +116,11 @@ describe('the summary comment', () => {
     assert.ok(body.endsWith(MARKER));
     includes(
       body,
-      "pack-review checked `hhhhhhh` against this repo's context packs and found 2 deviations, " +
+      "context-review checked `hhhhhhh` against this repo's context packs and found 2 deviations, " +
         '1 conflict, 3 uncovered choices.',
     );
-    includes(body, '\n\nTo go through them, run `/pack-review o/r#7`.\n\n');
-    includes(body, '<details><summary>Findings for pack-review</summary>');
+    includes(body, '\n\nTo go through them, run `/context-review o/r#7`.\n\n');
+    includes(body, '<details><summary>Findings for context-review</summary>');
     assert.deepEqual(block(body)[0], {
       base: BASE,
       base_ref: 'main',
@@ -167,7 +167,7 @@ describe('the summary comment', () => {
 
     const body = c.body();
     includes(body, 'found nothing.');
-    excludes(body, '/pack-review');
+    excludes(body, '/context-review');
     assert.deepEqual(block(body)[0].findings, []);
   });
 
@@ -193,15 +193,15 @@ describe('the summary comment', () => {
   test('escapes the headlines it lists and keeps each on one line', async (t) => {
     const c = await SummaryCase.make(t);
     await c.summarize({
-      findings: [finding('deviation', { headline: 'Ask @alice <!-- or not -->\nabout Findings for pack-review' })],
+      findings: [finding('deviation', { headline: 'Ask @alice <!-- or not -->\nabout Findings for context-review' })],
     });
 
     const body = c.body();
-    // The local run takes the JSON from after the first "Findings for pack-review" and a line break, so a headline is
+    // The local run takes the JSON from after the first "Findings for context-review" and a line break, so a headline is
     // never followed by one.
     includes(
       body,
-      '- `deviation` Ask @⁠alice &lt;!-- or not --> about Findings for pack-review, on no line the ' + 'diff shows\n',
+      '- `deviation` Ask @⁠alice &lt;!-- or not --> about Findings for context-review, on no line the ' + 'diff shows\n',
     );
   });
 
@@ -220,12 +220,12 @@ describe('the summary comment', () => {
   test('holds one findings block title when the agents text quotes it', async (t) => {
     const c = await SummaryCase.make(t);
     // The local run stops when a summary holds the title more than once, since a block anyone could write isn't
-    // pack-review's.
-    const headline = 'The summary opens with <summary>Findings for pack-review</summary>';
+    // context-review's.
+    const headline = 'The summary opens with <summary>Findings for context-review</summary>';
     await c.summarize({ findings: [finding('deviation', { headline })] });
 
     const body = c.body();
-    assert.equal(body.split('<summary>Findings for pack-review</summary>').length - 1, 1);
+    assert.equal(body.split('<summary>Findings for context-review</summary>').length - 1, 1);
     assert.equal(block(body)[0].findings[0].headline, headline);
   });
 

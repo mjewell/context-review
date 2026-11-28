@@ -152,7 +152,7 @@ function main(): void {
     findings = builtByWizard(args.findings!, args.head!);
   } catch (error) {
     if (!(error instanceof Rejected)) throw error;
-    process.stderr.write(`pack-review: ${error.message}.\n`);
+    process.stderr.write(`context-review: ${error.message}.\n`);
     process.exit(1);
   }
   const report: Report = {

@@ -238,11 +238,11 @@ export class Run {
 /** A new run folder holding state, and the answers folder beside it. */
 export function newRun(state: Omit<State, 'answers'>): Run {
   // Agents write their answers in a folder of their own, so a run folder, which holds what the wizard checked, is
-  // never one they can write in. A CI review allows writes in pack-review-answers alone, before the agent starts.
+  // never one they can write in. A CI review allows writes in context-review-answers alone, before the agent starts.
   const temp = os.tmpdir();
-  fs.mkdirSync(path.join(temp, 'pack-review-runs'), { recursive: true });
-  const folder = fs.mkdtempSync(path.join(temp, 'pack-review-runs', 'pack-review-'));
-  const answers = path.join(temp, 'pack-review-answers', path.basename(folder));
+  fs.mkdirSync(path.join(temp, 'context-review-runs'), { recursive: true });
+  const folder = fs.mkdtempSync(path.join(temp, 'context-review-runs', 'context-review-'));
+  const answers = path.join(temp, 'context-review-answers', path.basename(folder));
   fs.mkdirSync(answers, { recursive: true });
   publish(path.join(folder, STATE), dumps({ ...state, answers }));
   return new Run(folder);

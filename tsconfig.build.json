@@ -1,0 +1,6 @@
+{
+  // What npm pack compiles into dist/: the CLI and the review.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": false },
+  "include": ["src/**/*.ts", "review/**/*.ts"]
+}

@@ -11,10 +11,10 @@ import { tempDir } from './temp.ts';
 
 // The title as posted summaries hold it. A change here would stop from-pr reading every summary already on a PR, so
 // this pins the text rather than importing TITLE.
-const TITLE = 'Findings for pack-review';
+const TITLE = 'Findings for context-review';
 
 /**
- * A comment on the PR as the SummaryComments query returns it. The body is what pack-review posts: its counts, the
+ * A comment on the PR as the SummaryComments query returns it. The body is what context-review posts: its counts, the
  * report in a details block, and its marker. text is GitHub's plain-text rendering of it, which drops the marker and
  * keeps the JSON. author null is a deleted account.
  */
@@ -24,8 +24,8 @@ function summaryComment(
 ) {
   const json = JSON.stringify(report, null, 2);
   const block = `<details><summary>${TITLE}</summary>\n\n\`\`\`json\n${json}\n\`\`\`\n\n</details>`;
-  const body = `🤖 pack-review checked this PR.\n\n${Array(blocks).fill(block).join('\n\n')}${marked ? `\n\n${MARKER}` : ''}`;
-  const bodyText = `🤖 pack-review checked this PR.\n\n${Array(blocks).fill(`${TITLE}\n${json}`).join('\n\n')}`;
+  const body = `🤖 context-review checked this PR.\n\n${Array(blocks).fill(block).join('\n\n')}${marked ? `\n\n${MARKER}` : ''}`;
+  const bodyText = `🤖 context-review checked this PR.\n\n${Array(blocks).fill(`${TITLE}\n${json}`).join('\n\n')}`;
   return { author: author === null ? null : { login: author }, body, bodyText };
 }
 
@@ -40,7 +40,7 @@ class FromPrCase extends WizardCase {
   protected override async setUp(): Promise<void> {
     await super.setUp();
     this.github = await FakeGitHub.start(this.t);
-    const bin = tempDir(this.t, 'context-packs-gh-');
+    const bin = tempDir(this.t, 'context-review-gh-');
     fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\necho token-1\n', { mode: 0o755 });
     const { GITHUB_TOKEN: _, ...env } = this.env;
     this.env = { ...env, PATH: `${bin}:${env.PATH}`, GITHUB_GRAPHQL_URL: `${this.github.url}/graphql` };
@@ -73,9 +73,9 @@ class FromPrCase extends WizardCase {
   }
 }
 
-/** pack-review reads a CI review's findings into a run folder, so it goes through them as it does a local run's. */
+/** context-review reads a CI review's findings into a run folder, so it goes through them as it does a local run's. */
 describe('findings from a CI review', () => {
-  test('loads pack-review summary into a run that finding reads', async (t) => {
+  test('loads context-review summary into a run that finding reads', async (t) => {
     const c = await FromPrCase.make(t);
     const result = await c.fromPr();
 
@@ -144,7 +144,7 @@ describe('findings from a CI review', () => {
         assert.equal(
           result.stderr,
           'Stop, and ask the user whether to wait for CI to review the PR again, to go on with these findings, or to ' +
-            `find them again here with pack-findings. CI hasn't reviewed it as it is now: ${changes.join(', and ')}. ` +
+            `find them again here with context-findings. CI hasn't reviewed it as it is now: ${changes.join(', and ')}. ` +
             "To go on, run `review from-pr --pr 'o/r#7' --bot github-actions --command review --stale`.\n",
         );
       });
@@ -154,13 +154,13 @@ describe('findings from a CI review', () => {
   test('gives the command to go on with the launcher it was run with', async (t) => {
     const c = await FromPrCase.make(t);
     c.comments([summaryComment(c.report)], { head: 'f'.repeat(40) });
-    const result = await c.wizard('from-pr', '--pr', 'o/r#7', '--command', 'npx context-packs@0.12.0 review');
+    const result = await c.wizard('from-pr', '--pr', 'o/r#7', '--command', 'npx context-review@0.1.0');
 
     exits(result, 1);
     includes(
       result.stderr,
-      "run `npx context-packs@0.12.0 review from-pr --pr 'o/r#7' --bot github-actions --command " +
-        "'npx context-packs@0.12.0 review' --stale`.",
+      "run `npx context-review@0.1.0 from-pr --pr 'o/r#7' --bot github-actions --command " +
+        "'npx context-review@0.1.0' --stale`.",
     );
   });
 
@@ -216,7 +216,7 @@ describe('findings from a CI review', () => {
     const result = await c.fromPr();
 
     exits(result, 1);
-    assert.equal(result.stderr, 'The PR has more than 100 comments, and pack-review reads only one page of them.\n');
+    assert.equal(result.stderr, 'The PR has more than 100 comments, and context-review reads only one page of them.\n');
   });
 
   // The summary was written by the review commit the workflow pins, which can differ from the version reading it.
@@ -230,7 +230,7 @@ describe('findings from a CI review', () => {
     exits(result, 1);
     assert.equal(
       result.stderr,
-      "Stop, and show the user this: pack-review's summary on the PR doesn't fit the findings this version of the " +
+      "Stop, and show the user this: context-review's summary on the PR doesn't fit the findings this version of the " +
         'review reads, so CI may have run another version:\n' +
         '  findings[0] needs headline\n' +
         '  findings[1].commentary must be a string or null\n',
@@ -244,7 +244,10 @@ describe('findings from a CI review', () => {
     const result = await c.fromPr();
 
     exits(result, 1);
-    includes(result.stderr, "Stop, and show the user this: pack-review's summary on the PR holds no JSON this version");
+    includes(
+      result.stderr,
+      "Stop, and show the user this: context-review's summary on the PR holds no JSON this version",
+    );
   });
 
   test('refuses a summary with a finding that isnt an object', async (t) => {
@@ -256,7 +259,7 @@ describe('findings from a CI review', () => {
     includes(result.stderr, '  findings[0] must be an object\n');
   });
 
-  test('refuses a PR with no summary from pack-review', async (t) => {
+  test('refuses a PR with no summary from context-review', async (t) => {
     const c = await FromPrCase.make(t);
     c.comments([{ author: { login: 'alice' }, body: 'Looks good', bodyText: 'Looks good' }]);
     const result = await c.fromPr();
@@ -264,13 +267,13 @@ describe('findings from a CI review', () => {
     exits(result, 1);
     assert.equal(
       result.stderr,
-      "The PR has no summary from pack-review, so CI hasn't reviewed it. Find the findings here with pack-findings.\n",
+      "The PR has no summary from context-review, so CI hasn't reviewed it. Find the findings here with context-findings.\n",
     );
   });
 
   // Anyone can post a findings block, so only the bot's one comment, ending with the marker, counts. The refusal names
   // no login but the bot's, since a login is text its owner chose.
-  test('refuses findings blocks that arent pack-review summary alone', async (t) => {
+  test('refuses findings blocks that arent context-review summary alone', async (t) => {
     const cases: [string, unknown[], string[]][] = [
       [
         'another author',
@@ -304,8 +307,8 @@ describe('findings from a CI review', () => {
         exits(result, 1);
         assert.equal(
           result.stderr,
-          "Stop, and show the user this: pack-review's summary is one comment by github-actions, with one findings " +
-            "block, that ends with pack-review's marker. The PR's comments with a findings block don't fit that:\n" +
+          "Stop, and show the user this: context-review's summary is one comment by github-actions, with one findings " +
+            "block, that ends with context-review's marker. The PR's comments with a findings block don't fit that:\n" +
             lines.map((line) => `  ${line}\n`).join(''),
         );
         assert.ok(!result.stderr.includes('mallory'));

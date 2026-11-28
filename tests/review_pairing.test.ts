@@ -13,7 +13,7 @@ interface Finding {
 }
 
 /**
- * A pack-review thread as threads.ts prints it: its first comment's text is GitHub's bodyText of the comment that
+ * A context-review thread as threads.ts prints it: its first comment's text is GitHub's bodyText of the comment that
  * opened it, which says what the finding is.
  */
 function opened(id: string, found: Finding, replies: readonly unknown[] = [], resolved = false) {
@@ -21,7 +21,7 @@ function opened(id: string, found: Finding, replies: readonly unknown[] = [], re
     id: `${id}_c`,
     author: 'github-actions',
     at: '2026-11-01T10:00:00Z',
-    text: `pack-review found a deviation here at abc1234: ${found.headline}\n${found.take}`,
+    text: `context-review found a deviation here at abc1234: ${found.headline}\n${found.take}`,
     ours: true,
   };
   return { id, path: found.spots[0]!.path, line: found.spots[0]!.line, resolved, comments: [first, ...replies] };
@@ -36,7 +36,7 @@ const ALICE = {
 };
 
 /**
- * The pairing agent gets this run's findings and the findings pack-review's threads were opened for, and no comment
+ * The pairing agent gets this run's findings and the findings context-review's threads were opened for, and no comment
  * anyone wrote, so no comment can bias which thread a finding lands in.
  */
 describe('pair-prompt', () => {
@@ -52,7 +52,7 @@ describe('pair-prompt', () => {
     includes(prompt, 'A second RNG');
     includes(
       prompt,
-      '"T_1" on src/sim.ts:42: "pack-review found a deviation here at abc1234: A magic number in the ' + 'sim',
+      '"T_1" on src/sim.ts:42: "context-review found a deviation here at abc1234: A magic number in the ' + 'sim',
     );
     excludes(prompt, 'balance spec');
     excludes(prompt, 'alice');
@@ -92,7 +92,7 @@ class CheckCase extends PairingCase {
   }
 }
 
-/** The post job gets only pairs that name a new finding and one of pack-review's threads, each at most once. */
+/** The post job gets only pairs that name a new finding and one of context-review's threads, each at most once. */
 describe('pair-check', () => {
   test('writes the pairs for the post job', async (t) => {
     const c = await CheckCase.make(t);
@@ -217,8 +217,8 @@ describe('comment-prompt', () => {
 
     const prompt = (await c.commentPrompt()).prompt!;
 
-    includes(prompt, '- you (pack-review), opening the thread: "pack-review found a deviation');
-    includes(prompt, '- you (pack-review), at 2026-11-03T10:00:00Z: "🤖 abc1234');
+    includes(prompt, '- you (context-review), opening the thread: "context-review found a deviation');
+    includes(prompt, '- you (context-review), at 2026-11-03T10:00:00Z: "🤖 abc1234');
     excludes(prompt, 'github-actions');
   });
 
@@ -242,7 +242,7 @@ describe('comment-prompt', () => {
     const prompt = (await c.commentPrompt()).prompt!;
 
     includes(prompt, '- alice at 2026-11-02T10:00:00Z, minimized as outdated: "Kept on purpose');
-    includes(prompt, '- you (pack-review), at 2026-11-03T10:00:00Z, minimized as resolved: "🤖 abc1234');
+    includes(prompt, '- you (context-review), at 2026-11-03T10:00:00Z, minimized as resolved: "🤖 abc1234');
   });
 
   test('asks about a paired thread even with no new reply', async (t) => {

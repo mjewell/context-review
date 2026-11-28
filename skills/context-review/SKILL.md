@@ -1,21 +1,21 @@
 ---
-name: pack-review
+name: context-review
 description: Review a PR, branch or uncommitted changes against a repo's context packs, and go through each finding with the user. Findings cover where the change deviates from a written rule, whether that rule's `when` reached the work, and the choices it makes that no rule covers.
 argument-hint: "[PR number or owner/repo#number, branch, commit range, or uncommitted changes]"
 disable-model-invocation: true
 # The wizard's calls are granted for the turn that invoked this skill, so loading and going through the findings
 # doesn't ask about each one.
-allowed-tools: Bash(npx context-packs@0.12.0 review:*)
+allowed-tools: Bash(npx context-review@0.1.0:*)
 ---
 
-# Pack review
+# Context review
 
 Done when:
 
 - the user has seen a summary of every finding, gone through them one at a time, and said what to do about each;
 - the `pack-rule` skill was run once for each finding the user wants recorded in the packs.
 
-The findings come from the review's wizard, `npx context-packs@0.12.0 review`, which says what each kind of finding means when you reach one. Like `pack-findings`, this review checks the change only against what the repo's packs and instruction file say.
+The findings come from the review's wizard, `npx context-review@0.1.0`, which says what each kind of finding means when you reach one. Like `context-findings`, this review checks the change only against what the repo's packs and instruction file say.
 
 A PR named as `owner/repo#number` is in that repo: from a folder above the repos, work in its checkout.
 
@@ -23,15 +23,15 @@ A PR named as `owner/repo#number` is in that repo: from a folder above the repos
 
 Take them from the first source that has them:
 
-- **This conversation**, when `pack-findings` already ran in it on the same base and head. Run the `next` command its wizard printed the findings with, exactly as printed, and take the findings from what it prints. The conversation may hold only a summary of them, while the wizard prints the findings it checked. If the command fails, its run is gone: go to the next source.
+- **This conversation**, when `context-findings` already ran in it on the same base and head. Run the `next` command its wizard printed the findings with, exactly as printed, and take the findings from what it prints. The conversation may hold only a summary of them, while the wizard prints the findings it checked. If the command fails, its run is gone: go to the next source.
 - **A summary CI posted**, when the user names a PR, by number or as `owner/repo#number`. For a number alone, the owner and repo are the checkout's `origin`. Run this, as one Bash call written out in full:
 
   ```bash
-  npx context-packs@0.12.0 review from-pr --pr <owner>/<repo>#<number> --command "npx context-packs@0.12.0 review"
+  npx context-review@0.1.0 from-pr --pr <owner>/<repo>#<number> --command "npx context-review@0.1.0"
   ```
 
-  If the review workflow posts with a token other than its own, add `--bot <login>`, with that bot's login. Do what the output says. When it says the PR has no summary from pack-review, go to the next source.
-- **`pack-findings`**, run with the Skill tool on what the user named. It hands back the wizard's `next` command. Run it, exactly as printed, and take the findings from what it prints. Then carry on at step 2 here.
+  If the review workflow posts with a token other than its own, add `--bot <login>`, with that bot's login. Do what the output says. When it says the PR has no summary from context-review, go to the next source.
+- **`context-findings`**, run with the Skill tool on what the user named. It hands back the wizard's `next` command. Run it, exactly as printed, and take the findings from what it prints. Then carry on at step 2 here.
 
 ## 2. Report
 

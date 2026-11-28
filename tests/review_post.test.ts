@@ -253,7 +253,7 @@ describe('a finding that continues a thread', () => {
     includes(result.stderr, 'Thread is locked');
   });
 
-  test('stops on a pair with a thread that isnt pack reviews on this pr', async (t) => {
+  test('stops on a pair with a thread that isnt context reviews on this pr', async (t) => {
     const c = await PostCase.make(t);
     c.threads(reviewThread('T_1'));
 

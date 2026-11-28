@@ -1,5 +1,5 @@
 /**
- * The claude_args the review hands claude-code-action, as one line. The reviewer runs the pack-findings skill, whose
+ * The claude_args the review hands claude-code-action, as one line. The reviewer runs the context-findings skill, whose
  * wizard starts the finders and the merge. claude-code-action splits the line the way a shell would. output() writes a
  * prompt or a claude_args line as a GitHub step output.
  */
@@ -23,7 +23,9 @@ export function compact(value: unknown): string {
 export function line(values: readonly string[]): string {
   const quoted = values.filter((value) => value.includes("'"));
   if (quoted.length) {
-    fail(`pack-review: these arguments hold a single quote, which claude-code-action may split: ${quoted.join(', ')}`);
+    fail(
+      `context-review: these arguments hold a single quote, which claude-code-action may split: ${quoted.join(', ')}`,
+    );
   }
   return values.map(quote).join(' ');
 }
@@ -36,7 +38,7 @@ export function output(name: string, value: string): void {
 }
 
 /**
- * The review agent's line: it runs the pack-findings skill, as a local review does, from this checkout of the review,
+ * The review agent's line: it runs the context-findings skill, as a local review does, from this checkout of the review,
  * with this checkout's CLI. It may run only the commands the skill runs, and has no MCP server. It writes only in
  * answers, the folder where the wizard's briefs say to write each answer.
  */
@@ -45,9 +47,8 @@ export function reviewer(answers: string, model: string): string {
   const cli = `node ${ROOT}/src/cli.ts`;
   // git rev-parse and git status have no option that writes a file, unlike git log's --output.
   const allowed = [
-    'Skill(context-packs:pack-findings)',
-    `Bash(${cli} review:*)`,
-    `Bash(${cli} docs)`,
+    'Skill(context-review:context-findings)',
+    `Bash(${cli}:*)`,
     'Bash(git rev-parse:*)',
     'Bash(git status:*)',
     // A headless run writes outside its working directory only with both this rule and --add-dir. The rule's //

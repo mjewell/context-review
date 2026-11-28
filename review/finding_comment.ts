@@ -1,5 +1,5 @@
 /**
- * The text pack-review posts in review threads, written for people. The comment a thread opens with says what was
+ * The text context-review posts in review threads, written for people. The comment a thread opens with says what was
  * found, and a later run's pairing agent reads that same text to tell whether a new finding is about the same issue.
  * The agent's text renders as Markdown, escaped so it can't notify anyone or hide text.
  */

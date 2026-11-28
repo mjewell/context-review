@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Print pack-review's review threads on a PR as JSON, with each comment as trust.ts lets an agent see it. The pairing
+ * Print context-review's review threads on a PR as JSON, with each comment as trust.ts lets an agent see it. The pairing
  * job runs it, and its agents read the threads from this output, so they need no tools.
  */
 import { parse } from '../src/argparse.ts';
@@ -28,6 +28,6 @@ try {
   process.stdout.write(`${dumps(await threads(Number(args.pr)))}\n`);
 } catch (error) {
   if (!(error instanceof GitHubError)) throw error;
-  process.stderr.write(`pack-review: ${error.message}\n`);
+  process.stderr.write(`context-review: ${error.message}\n`);
   process.exitCode = 1;
 }
