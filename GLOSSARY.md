@@ -65,7 +65,7 @@ This tool: its CLI, its CI review and its skills. Its skill of the same name is 
 _Avoid_: for the CI review alone; call that the CI review
 
 **Unit**:
-The docs one finder checks: the instruction file, or the docs one pack's table points at.
+The docs one finder checks: a run of the docs the walk reaches, in the order it reached them, up to the repo's `unitChars` characters.
 
 **Finder**:
 An agent that checks a diff against one unit, or the uncovered finder.

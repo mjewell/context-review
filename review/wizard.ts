@@ -6,16 +6,13 @@
  * refuses an answer until it's whole. A local review and a CI review run the same steps.
  */
 import fs from 'node:fs';
-import path from 'node:path';
 
 import { type Parser, parse, usageError, usageOf, type Values } from '../src/argparse.ts';
-import { instructions, region } from '../src/blocks.ts';
 import { runAsScript } from '../src/main.ts';
 import { exists } from '../src/paths.ts';
 import { dumps } from '../src/pyjson.ts';
 import { quote, repr } from '../src/pystr.ts';
 import { Stop } from '../src/stop.ts';
-import { units as tableUnits } from '../src/tables.ts';
 import { Change, commit, git, Refused } from './change.ts';
 import * as ciSummary from './ci_summary.ts';
 import { type Cited, evidenceErrors } from './evidence.ts';
@@ -27,6 +24,7 @@ import { findingsIn, Rejected } from './report.ts';
 import { counted, newRun, Run } from './run.ts';
 import { errors, findingsSchema, groupsSchema, type Schema } from './schema.ts';
 import { snapshot } from './snapshot.ts';
+import { packed, unitChars } from './units.ts';
 import { rendered, walk } from './walk.ts';
 
 function print(text: string, end = '\n'): void {
@@ -68,10 +66,16 @@ function headOf(args: Values): string {
   return head;
 }
 
-/** The repo's units: the instruction file, then the docs each pack's table points at. */
+/** The repo's units: the docs the walk reaches, split by the repo's unitChars. */
 function rulesOf(root: string): string[][] {
-  const file = instructions(root);
-  return [[path.relative(root, file)], ...tableUnits(root, region(root, file).block)];
+  const docs = walk(root);
+  if (!docs.length) {
+    throw new Refused(
+      'Stop, and show the user this: the repo has no AGENTS.md or CLAUDE.md, so the review has no docs to check the ' +
+        'change against.',
+    );
+  }
+  return packed(docs, root, unitChars(root));
 }
 
 /** The lines that list the rule files with uncommitted changes, before what to do next, or none when there are none. */

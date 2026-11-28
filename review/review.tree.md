@@ -29,14 +29,16 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
   - One choice is one [[findings|finding]], however many [[rules]] it breaks {#one-finding}
     - The [[findings|finding]] quotes each [[rules|rule]], and says whether each one's [[doc]] was [[routed]]
     - Why: kept apart, one import that two [[doc|docs]] forbid opened two [[review-threads|threads]] on the same line, and the second read as a new issue
-  - Only the [[pack|packs]] and [[instruction-file|instruction file]] count. Bugs, and whether the change does what it set out to do, are for other kinds of code review
+  - Only the [[doc|docs]] the [[walk]] reaches count. Bugs, and whether the change does what it set out to do, are for other kinds of code review
 - Finder agents check the diff, one [[unit]] of [[doc|docs]] each, and a [[merge]] turns their answers into one list {#finders}
-  - A unit is the [[doc|docs]] one [[finders|finder]] checks: the [[instruction-file|instruction file]], or the docs one [[pack]]'s table, its list of what to read for which work, points at. Each file is in exactly one unit {#unit}
-    - The [[instruction-file|instruction file]] is the first [[unit]]. Its block is the part a sync writes. An inlined [[pack]] has its pack rules, the [[rules]] in its `pack.md`, written into the block {#inlined}
-    - A nested [[pack]] that isn't [[inlined]] gets an index instead: a [[doc]] in its parent's [[unit]] that holds its [[inlined|pack rules]]
-    - The [[unit|units]] come from the committed [[unit|tables]], which the [[wizard]] reads, not the [[pack|packs]], since a pack's origin can be a private repo CI can't read
-      - Either way the CLI is fixed: CI runs it from the commit the caller pinned, and a [[local-review|local review]] runs the version released with the skill, since the newest on npm could be a bad publish
-    - Why: splitting by [[pack]] would leave a [[finders|finder]] to pick an [[inlined]] pack's [[inlined|pack rules]] out of a file other packs share
+  - A unit is the [[doc|docs]] one [[finders|finder]] checks: a run of the docs the [[walk]] reaches, in the order it reached them, up to the repo's `unitChars` characters. Each file is in exactly one unit {#unit}
+    - The walk starts from every [[instruction-file|instruction file]], root and nested. It follows each pointer to a Markdown file, then the pointers in each doc it reached {#walk}
+      - A pointer is a backticked path, a link or an `@path` import. A [[pack]]'s table row is one like any other
+      - Each doc keeps its reasons: the table row, list item or paragraph around each pointer to it, under its nearest heading. A table row's reason holds its `when`
+      - Why: a script picks the text by its Markdown structure, and the [[finders|finder]] judges what it means, so the walk needs no agent
+    - An inlined [[pack]] has its pack rules, the [[rules]] in its `pack.md`, written into the instruction file's block, the part a sync writes. A nested pack that isn't inlined gets an index instead, a [[doc]] the walk reaches like any other {#inlined}
+    - `unitChars`, in `context-review.json`, trades cost for accuracy: a large one gives one finder, and small ones give many. A [[doc]] bigger than it gets a unit of its own, since a finder reads each doc whole
+    - Why: splitting by [[pack]] tied a unit's size to how a repo laid out its packs, and left [[doc|docs]] outside the tables unchecked
   - The uncovered finder has no [[unit]]: it reads the whole diff for [[uncovered-choice|choices no rule covers]], and searches every unit's [[doc|docs]] for a [[rules|rule]] settling each {#uncovered-finder}
     - It runs alongside the [[unit|units']] [[finders]], so the [[merge]] doesn't have to read the diff for it afterwards
   - A [[finders|finder]] gets its [[doc|docs]]' names, not their text {#doc-names}
@@ -150,6 +152,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     - It can only read the repo, so GitHub, not the agent's tool list, keeps it from writing
     - It loads the skill from the review's checkout and asks for its checkout CLI, so every step runs the pinned code
       - Why: with the npm release the skill pins, a run between releases would pair one version's wizard with another's report
+      - A [[local-review|local review]] runs the version released with the skill, not the newest on npm, which could be a bad publish
     - The report reads the one run that reached its findings, from a new temporary folder the job gave the agent. Any other count fails the job
       - Why: a review that didn't finish, or ran twice, would otherwise post findings nobody checked
       - Why: it never reads the agent's reply, since the wizard checked every answer behind the findings, and nothing checks the reply

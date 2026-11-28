@@ -1,6 +1,6 @@
 # context-review
 
-Reviews each PR against the context a repo gives its agents: its `AGENTS.md` or `CLAUDE.md`, and the docs its [context packs](https://github.com/mjewell/context-packs) point at. For now it needs the repo to use context packs. It reports where the change goes against a written rule, whether that rule's doc was routed to the work, and choices the change makes that no rule covers.
+Reviews each PR against the context a repo gives its agents: every `AGENTS.md` and `CLAUDE.md` in it, and each doc a pointer in one of them leads to, such as a backticked path, a link, or a row of a [context packs](https://github.com/mjewell/context-packs) table. Run `npx context-review@0.1.0 docs` in a repo to see what a review reads, and why an agent would read each doc. It reports where the change goes against a written rule, whether that rule's doc was routed to the work, and choices the change makes that no rule covers.
 
 It moved here from context-packs, where it was `context-packs review` and the `pack-findings` and `pack-review` skills.
 
@@ -10,6 +10,16 @@ Install them with `npx skills add mjewell/context-review -g`.
 
 - **`context-findings`** checks a PR or branch against the repo's context. In Claude Code, run `/context-findings my-branch` to see the findings.
 - **`context-review`** goes through those findings with you. You decide whether the change or the rule needs fixing. It runs `context-findings` itself, so `/context-review 42` for a PR, or `/context-review my-branch`, does both. Each rule you want recorded goes to the `pack-rule` skill, which comes with context-packs.
+
+## How many finders
+
+Each finder checks the change against a unit: a run of the docs, up to a number of characters. Set it in `context-review.json` in the repo's root:
+
+```json
+{ "unitChars": 30000 }
+```
+
+30,000 is the default, about 7,500 tokens. A larger number means fewer finders, which costs less. A smaller one means more finders, each with less to read. A local review and CI read the same file.
 
 ## Reviewing PRs in CI
 

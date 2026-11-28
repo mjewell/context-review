@@ -25,7 +25,7 @@ describe('init', () => {
     );
     includes(out, `unit 0, AGENTS.md: Run \`${c.command('brief', '0')}\` and follow what it says.`);
     includes(out, `unit 1, 2 docs: Run \`${c.command('brief', '1')}\` and follow what it says.`);
-    includes(out, `unit 2, 1 doc: Run \`${c.command('brief', '2')}\` and follow what it says.`);
+    includes(out, `unit 2, docs/prose.md: Run \`${c.command('brief', '2')}\` and follow what it says.`);
     includes(out, `the uncovered finder: Run \`${c.command('brief', '3')}\` and follow what it says.`);
     includes(out, `When all of them have answered, run \`${c.command('next')}\`.`);
     assert.ok(fs.statSync(c.runDir).isDirectory());

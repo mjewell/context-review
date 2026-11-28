@@ -29,14 +29,17 @@ const AGENTS =
   `# Repo\n\n<!-- context-packs:start -->\n${BODY}` +
   `<!-- context-packs:end sha256:${createHash('sha256').update(BODY).digest('hex').slice(0, 12)} -->\n`;
 const DOCS = {
+  // A budget that splits the docs where the two packs' tables do: the instruction file, docs/testing.md and
+  // docs/git.md at 26 and 22 characters, then docs/prose.md at 26.
+  'context-review.json': '{"unitChars": 50}\n',
   'docs/testing.md': '# Testing\n\nTest behavior.\n',
   'docs/git.md': '# Git\n\nSmall commits.\n',
   'docs/prose.md': '# Prose\n\nShort sentences.\n',
 };
 
 /**
- * A repo whose instruction file has two packs' tables, so the review has two pack units after the instruction file's,
- * and a change on top of its base that edits one file and adds another. The wizard runs in it the way an agent runs
+ * A repo whose instruction file has two packs' tables, and a unitChars that splits their docs into two units after the
+ * instruction file's, and a change on top of its base that edits one file and adds another. The wizard runs in it the way an agent runs
  * it, as a command.
  */
 export class WizardCase extends GitCase {

@@ -1,6 +1,6 @@
 # context-review
 
-Reviews each PR against the context a repo gives its agents: its instruction file, and the docs its context packs point at. See README.md for how it's used.
+Reviews each PR against the context a repo gives its agents: its instruction files, and the docs pointers in them lead to. See README.md for how it's used.
 
 <!-- context-packs:start -->
 ## Context Packs
@@ -120,7 +120,7 @@ Edit only files I own. Plugins, synced skills, and installed dependencies belong
 ## Project
 
 - The CLI in `src/` and the review in `review/` are TypeScript, run by Node 22.18 or later, with no dependencies at runtime but `git`. The one exception is the review's `from-pr` step, which runs `gh` for the user's GitHub token. It reads a PR as the user, and `gh` gives their login without a token kept in their shell. Node runs the `.ts` files directly, so write only TypeScript it can strip, and name the `.ts` file in each import. `tsc` compiles `dist/` for the npm package, since Node won't run TypeScript from `node_modules`.
-- `src/` holds the CLI, which hands every argument to the review's wizard, and helpers copied from context-packs. `blocks.ts`, `tables.ts`, `packs.ts` and `origins.ts` read a repo's context-packs block and its tables. The rest are generic.
+- `src/` holds the CLI, which hands every argument to the review's wizard, and generic helpers copied from context-packs.
 - The skills in `skills/` are for anyone using the tool, so they rely on nothing from any one person's packs. A skill's scripts import nothing outside its folder, since an installed skill holds only that folder: they use Node's standard library, and copy what they need from `src/`. `npm run lint` fails on an import that breaks this.
 - Run `npm install` once, then `npm run typecheck`, `npm run lint` and `npm test`. The `test` workflow runs all three on every PR, on Node 22.18. The tests use `node:test`, and each runs a script as its own process and checks what it prints and writes, so moving code between modules never breaks one. `npm run format` fixes what Biome can, which is code, JSON and CSS, never Markdown.
 - A test file is `tests/<subject>.test.ts`. Each `describe` names what its tests cover in plain words, such as `describe('submit')`, and each test is a sentence saying what that does, such as `test('refuses an answer that isnt json')`.

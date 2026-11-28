@@ -224,7 +224,7 @@ export class Run {
 
   /** Each finder's number, its label, and the one-line prompt the orchestrator gives it. */
   finders(): [number, string, string][] {
-    const labels = [this.units[0]![0]!, ...this.units.slice(1).map((unit) => counted(unit.length, 'doc'))];
+    const labels = this.units.map((unit) => (unit.length === 1 ? unit[0]! : counted(unit.length, 'doc')));
     const named: [number, string][] = labels.map((label, n) => [n, `unit ${n}, ${label}`]);
     named.push([this.uncovered, 'the uncovered finder']);
     return named.map(([n, label]) => [
