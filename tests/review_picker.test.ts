@@ -132,6 +132,17 @@ describe('the doc picker', () => {
     includes(result.stderr, 'docs/b.md: docs/c.md is neither an instruction file nor one of your picks');
   });
 
+  test('takes the picks fixed after a refusal, with the command the refusal gave', async (t) => {
+    const c = await PickerCase.make(t);
+    await c.start();
+    const refused = await c.pick([{ ...A, quote: 'Read the docs.' }]);
+    assert.equal(refused.status, 1);
+    includes(refused.stderr, `Fix them, then submit them again with \`review --run ${c.runDir} submit picker\`.`);
+    const fixed = await c.pick([A]);
+    assert.equal(fixed.status, 0, fixed.stderr);
+    includes((await c.step('next')).stdout, 'The docs are picked, in 1 unit.');
+  });
+
   test('refuses picks once they are in', async (t) => {
     const c = await PickerCase.make(t);
     await c.start();
