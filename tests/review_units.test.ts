@@ -1,20 +1,34 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { GitCase, withoutGit } from './git_case.ts';
 import { command, type Result, run } from './scripts.ts';
 import { tempDir } from './temp.ts';
 
-/** A repo with docs in its base commit and a change on top, which init starts a review of. */
+/**
+ * A repo with docs in its base commit and a change on top, which init starts a review of. The doc picker picks every
+ * Markdown file but the instruction files, each quoting its path in AGENTS.md, and next names the finders.
+ */
 class UnitsCase extends GitCase {
   async init(files: Readonly<Record<string, string>>): Promise<Result> {
     this.commit('Add the docs', files);
     const base = this.git('rev-parse', 'HEAD');
     this.commit('Change the app', { 'src/app.py': 'x = 2\n' });
-    return run([...command('review/wizard'), 'init', '--base', base, '--head', 'HEAD', '--command', 'review'], {
-      cwd: this.repo,
-      env: withoutGit({ TMPDIR: tempDir(this.t, 'context-review-runs-') }),
-    });
+    const env = withoutGit({ TMPDIR: tempDir(this.t, 'context-review-runs-') });
+    const wizard = (...args: string[]) => run([...command('review/wizard'), ...args], { cwd: this.repo, env });
+    const started = await wizard('init', '--base', base, '--head', 'HEAD', '--command', 'review');
+    if (started.status !== 0) return started;
+    const runDir = /review --run (\S+) /.exec(started.stdout)![1]!;
+    const docs = Object.keys(files)
+      .filter((file) => file.endsWith('.md') && !/(^|\/)(AGENTS|CLAUDE)\.md$/.test(file))
+      .map((file) => ({ path: file, from: 'AGENTS.md', quote: file }));
+    const answers = path.join(env.TMPDIR!, 'context-review-answers', path.basename(runDir), 'picks.json');
+    fs.writeFileSync(answers, JSON.stringify({ docs }));
+    const picked = await wizard('--run', runDir, 'submit', 'picker');
+    assert.equal(picked.status, 0, picked.stderr);
+    return wizard('--run', runDir, 'next');
   }
 }
 
@@ -26,7 +40,7 @@ function labels(result: Result): string[] {
 
 const AGENTS = 'Read `docs/a.md` and `docs/b.md`.\n';
 
-describe('units from the walk', () => {
+describe('units', () => {
   test('puts every doc in one unit when they fit the default budget', async (t) => {
     const c = await UnitsCase.make(t);
     const result = await c.init({ 'AGENTS.md': AGENTS, 'docs/a.md': 'A.\n', 'docs/b.md': 'B.\n' });
@@ -36,7 +50,7 @@ describe('units from the walk', () => {
   test('starts a new unit when the next doc would go over unitChars', async (t) => {
     const c = await UnitsCase.make(t);
     const result = await c.init({
-      'context-review.json': '{"unitChars": 50}\n',
+      'context-review.json': '{"steps": {"finders": {"unitChars": 50}}}\n',
       'AGENTS.md': AGENTS,
       'docs/a.md': 'A.\n',
       'docs/b.md': `${'b'.repeat(20)}\n`,
@@ -48,7 +62,7 @@ describe('units from the walk', () => {
   test('gives a doc bigger than unitChars a unit of its own', async (t) => {
     const c = await UnitsCase.make(t);
     const result = await c.init({
-      'context-review.json': '{"unitChars": 50}\n',
+      'context-review.json': '{"steps": {"finders": {"unitChars": 50}}}\n',
       'AGENTS.md': AGENTS,
       'docs/a.md': `${'a'.repeat(80)}\n`,
       'docs/b.md': 'B.\n',
@@ -61,10 +75,10 @@ describe('units from the walk', () => {
     ]);
   });
 
-  test('reviews the docs pointers lead to outside any table, and nested instruction files', async (t) => {
+  test('puts the instruction files first, the root then nested, then the picks', async (t) => {
     const c = await UnitsCase.make(t);
     const result = await c.init({
-      'context-review.json': '{"unitChars": 1}\n',
+      'context-review.json': '{"steps": {"finders": {"unitChars": 1}}}\n',
       'AGENTS.md': 'Names are in `GLOSSARY.md`.\n',
       'GLOSSARY.md': '# Glossary\n',
       'server/AGENTS.md': '# Server\n',
@@ -90,12 +104,15 @@ describe('units from the walk', () => {
 
   test('refuses a context-review.json whose unitChars isnt a whole number above 0', async (t) => {
     const c = await UnitsCase.make(t);
-    const result = await c.init({ 'context-review.json': '{"unitChars": 0}\n', 'AGENTS.md': '# Repo\n' });
+    const result = await c.init({
+      'context-review.json': '{"steps": {"finders": {"unitChars": 0}}}\n',
+      'AGENTS.md': '# Repo\n',
+    });
     assert.equal(result.status, 1);
     assert.equal(
       result.stderr,
-      "Stop, and show the user this: context-review.json's unitChars is 0, but it must be a whole number above 0: " +
-        'the most characters of docs one finder reads.\n',
+      'Stop, and show the user this: context-review.json sets steps.finders.unitChars to 0, but it must be a whole number ' +
+        'above 0: the most characters of docs one finder reads.\n',
     );
   });
 });

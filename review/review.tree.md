@@ -29,15 +29,16 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
   - One choice is one [[findings|finding]], however many [[rules]] it breaks {#one-finding}
     - The [[findings|finding]] quotes each [[rules|rule]], and says whether each one's [[doc]] was [[routed]]
     - Why: kept apart, one import that two [[doc|docs]] forbid opened two [[review-threads|threads]] on the same line, and the second read as a new issue
-  - Only the [[doc|docs]] the [[walk]] reaches count. Bugs, and whether the change does what it set out to do, are for other kinds of code review
+  - Only the instruction files and the docs the [[picker|doc picker]] picks count. Bugs, and whether the change does what it set out to do, are for other kinds of code review
 - Finder agents check the diff, one [[unit]] of [[doc|docs]] each, and a [[merge]] turns their answers into one list {#finders}
-  - A unit is the [[doc|docs]] one [[finders|finder]] checks: a run of the docs the [[walk]] reaches, in the order it reached them, up to the repo's `unitChars` characters. Each file is in exactly one unit {#unit}
-    - The walk starts from every [[instruction-file|instruction file]], root and nested. It follows each pointer to a Markdown file, then the pointers in each doc it reached {#walk}
-      - A pointer is a backticked path, a link or an `@path` import. A [[pack]]'s table row is one like any other
-      - Each doc keeps its reasons: the table row, list item or paragraph around each pointer to it, under its nearest heading. A table row's reason holds its `when`
-      - Why: a script picks the text by its Markdown structure, and the [[finders|finder]] judges what it means, so the walk needs no agent
-    - An inlined [[pack]] has its pack rules, the [[rules]] in its `pack.md`, written into the instruction file's block, the part a sync writes. A nested pack that isn't inlined gets an index instead, a [[doc]] the walk reaches like any other {#inlined}
-    - `unitChars`, in `context-review.json`, trades cost for accuracy: a large one gives one finder, and small ones give many. A [[doc]] bigger than it gets a unit of its own, since a finder reads each doc whole
+  - A unit is the [[doc|docs]] one [[finders|finder]] checks: a run of the instruction files then the [[picker|picks]], up to `steps.finders.unitChars` characters. Each file is in exactly one unit {#unit}
+    - A script finds the [[instruction-file|instruction files]], root and nested. The doc picker, an agent, picks each doc an agent working in the repo would read because a doc it already read points it there {#picker}
+      - Each pick quotes the text that points to it. `submit` checks that the path is a Markdown file git would commit and the quote is on one line of a doc the review reads
+      - Nothing checks what it left out, so one run can miss a doc another reads
+      - Why: a script walk needed a new rule for each kind of pointer, such as a folder of ADRs
+      - It runs on Sonnet unless `steps.picker.model` says otherwise. Haiku also picked skills from a folder named only for the layout
+    - An inlined [[pack]] has its pack rules, the [[rules]] in its `pack.md`, written into the instruction file's block, the part a sync writes. A nested pack that isn't inlined gets an index instead, a [[doc]] the picker picks like any other {#inlined}
+    - `steps.finders.unitChars`, in `context-review.json`, trades cost for accuracy: a large one gives one finder, and small ones give many. A [[doc]] bigger than it gets a unit of its own, since a finder reads each doc whole
     - Why: splitting by [[pack]] tied a unit's size to how a repo laid out its packs, and left [[doc|docs]] outside the tables unchecked
   - The uncovered finder has no [[unit]]: it reads the whole diff for [[uncovered-choice|choices no rule covers]], and searches every unit's [[doc|docs]] for a [[rules|rule]] settling each {#uncovered-finder}
     - It runs alongside the [[unit|units']] [[finders]], so the [[merge]] doesn't have to read the diff for it afterwards

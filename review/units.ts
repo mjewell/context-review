@@ -1,7 +1,8 @@
 /**
- * The review's units: the walk's docs, in the order it reached them, split so that no finder reads more of them than
- * the repo's unitChars. Docs reached from the same pointer are next to each other in the walk, so related docs mostly
- * share a unit. A doc is never split, since a finder reads each doc whole and submit checks each one was read.
+ * The repo's settings for the review, and its units: the instruction files then the doc picker's picks, in that order,
+ * split so that no finder reads more of them than the repo's unitChars. The picker lists the docs a pointer leads to
+ * after the doc that points, so related docs mostly share a unit. A doc is never split, since a finder reads each doc
+ * whole and submit checks each one was read.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,24 +10,61 @@ import path from 'node:path';
 import { exists } from '../src/paths.ts';
 import { Refused } from './change.ts';
 import { errors, type Schema } from './schema.ts';
-import type { Doc } from './walk.ts';
 
 /** The repo's settings for the review, in its root. A local review and CI read the same file, so they split alike. */
 export const CONFIG = 'context-review.json';
 
-// About 7,500 tokens of docs, which keeps the number of units near what one unit per pack gave.
-const DEFAULT_UNIT_CHARS = 30_000;
+/** The repo's settings, grouped by the step of the review each one changes, each the default when the repo sets none. */
+export interface Config {
+  readonly steps: {
+    readonly picker: {
+      /** The model the orchestrator starts the doc picker on, by the name its tool for starting subagents takes. */
+      readonly model: string;
+    };
+    readonly finders: {
+      /** The most characters of docs one finder reads. */
+      readonly unitChars: number;
+    };
+  };
+}
+
+const DEFAULTS: Config = {
+  steps: {
+    // In three runs each on two repos, Haiku also picked every skill in a folder the docs named to describe the
+    // layout, 32,000 characters that cost a finder more than Haiku saved, and used about twice Sonnet's tokens.
+    picker: { model: 'sonnet' },
+    // About 7,500 tokens of docs, which keeps the number of units near what one unit per pack gave.
+    finders: { unitChars: 30_000 },
+  },
+};
 
 const CONFIG_SCHEMA: Schema = {
   type: 'object',
-  properties: { unitChars: { type: 'integer', description: 'the most characters of docs one finder reads' } },
   additionalProperties: false,
+  properties: {
+    steps: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        picker: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { model: { enum: ['haiku', 'sonnet', 'opus'], description: 'the model the doc picker runs on' } },
+        },
+        finders: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { unitChars: { type: 'integer', description: 'the most characters of docs one finder reads' } },
+        },
+      },
+    },
+  },
 };
 
-/** The most characters of docs one finder reads: the repo's unitChars, or the default when it sets none. */
-export function unitChars(root: string): number {
+/** The repo's settings, from its context-review.json, with the defaults for each step and setting it leaves out. */
+export function config(root: string): Config {
   const file = path.join(root, CONFIG);
-  if (!exists(file)) return DEFAULT_UNIT_CHARS;
+  if (!exists(file)) return DEFAULTS;
   const stop = (problem: string) => new Refused(`Stop, and show the user this: ${CONFIG} ${problem}`);
   let value: unknown;
   try {
@@ -36,29 +74,35 @@ export function unitChars(root: string): number {
   }
   const broken = errors(value, CONFIG_SCHEMA);
   if (broken.length) throw stop(`breaks its schema:\n${broken.map((line) => `  ${line}\n`).join('')}`.trimEnd());
-  const chars = (value as { unitChars?: number }).unitChars;
-  if (chars === undefined) return DEFAULT_UNIT_CHARS;
+  const steps = (value as { steps?: { picker?: object; finders?: object } }).steps ?? {};
+  const settings: Config = {
+    steps: {
+      picker: { ...DEFAULTS.steps.picker, ...steps.picker },
+      finders: { ...DEFAULTS.steps.finders, ...steps.finders },
+    },
+  };
+  const chars = settings.steps.finders.unitChars;
   if (chars < 1) {
-    throw new Refused(
-      `Stop, and show the user this: ${CONFIG}'s unitChars is ${chars}, but it must be a whole number above 0: the ` +
-        'most characters of docs one finder reads.',
+    throw stop(
+      `sets steps.finders.unitChars to ${chars}, but it must be a whole number above 0: the most characters of docs ` +
+        'one finder reads.',
     );
   }
-  return chars;
+  return settings;
 }
 
 /** The docs' paths split into units, each starting a new one when the next doc would take it over budget. */
-export function packed(docs: readonly Doc[], root: string, budget: number): string[][] {
+export function packed(docs: readonly string[], root: string, budget: number): string[][] {
   const units: string[][] = [];
   let size = 0;
   for (const doc of docs) {
-    const chars = fs.readFileSync(path.join(root, doc.path), 'utf8').length;
+    const chars = fs.readFileSync(path.join(root, doc), 'utf8').length;
     const last = units[units.length - 1];
     if (last && size + chars <= budget) {
-      last.push(doc.path);
+      last.push(doc);
       size += chars;
     } else {
-      units.push([doc.path]);
+      units.push([doc]);
       size = chars;
     }
   }

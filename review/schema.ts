@@ -139,3 +139,28 @@ export function groupsSchema(): Schema {
     properties: { groups: { type: 'array', items: group } },
   };
 }
+
+/** The doc picker's answer: each doc it picked, the doc that points to it, and the text that does. */
+export function picksSchema(): Schema {
+  const text = (description: string): Schema => ({ type: 'string', description });
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['docs'],
+    properties: {
+      docs: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['path', 'from', 'quote'],
+          properties: {
+            path: text('The picked doc, by its path from the repo root.'),
+            from: text('The doc that points to it: an instruction file or another pick.'),
+            quote: text('The text in that doc that points to it, copied word for word from one line.'),
+          },
+        },
+      },
+    },
+  };
+}

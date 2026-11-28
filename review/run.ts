@@ -20,7 +20,11 @@ export interface State {
   readonly head: string;
   readonly root: string;
   readonly command: string;
-  readonly units: string[][];
+  /** The instruction files, which every review reads, before the doc picker adds to them. */
+  readonly instructions: string[];
+  /** The model the doc picker runs on, and the most characters of docs one finder reads, from the repo's settings. */
+  readonly pickerModel: string;
+  readonly unitChars: number;
   readonly answers: string;
 }
 
@@ -73,8 +77,38 @@ export class Run {
     return path.join(this.state.answers, name);
   }
 
+  /** The file holding the units, which submit writes once it takes the picks, so it marks that the finders can start. */
+  get #unitsFile(): string {
+    return path.join(this.folder, 'units.json');
+  }
+
+  /** The docs each finder checks, once the doc picker's picks are in. */
   get units(): string[][] {
-    return this.state.units;
+    if (!exists(this.#unitsFile)) {
+      throw new Refused(
+        `The docs aren't picked yet, so no finder has a brief: run \`${this.command('next')}\` to see what the ` +
+          'review is waiting on.',
+      );
+    }
+    return JSON.parse(fs.readFileSync(this.#unitsFile, 'utf8'));
+  }
+
+  /** The one-line prompt the orchestrator gives the doc picker. */
+  get picker(): string {
+    return `Run \`${this.command('brief', 'picker')}\` and follow what it says.`;
+  }
+
+  /** Refuses once the picks are in, since the units are built from them. */
+  takingPicks(): void {
+    if (this.phase() !== 'picking') throw new Refused("Not taken: the picks are in, so they can't change.");
+  }
+
+  /** Keep the doc picker's picks, their checked JSON text, and the units built from them, which start the finders. */
+  acceptPicks(text: string, units: readonly string[][]): void {
+    this.takingPicks();
+    fs.mkdirSync(path.join(this.folder, 'accepted'), { recursive: true });
+    publish(path.join(this.folder, 'accepted', 'picks.json'), text);
+    publish(this.#unitsFile, dumps(units));
   }
 
   /** The uncovered finder's number, which comes after every unit's. */
@@ -164,13 +198,14 @@ export class Run {
   }
 
   /**
-   * Which step the run is at: 'finders' until next starts the merge, 'merge' until submit-groups builds the findings,
-   * then 'done'. With no findings to merge, next builds them, and the run goes from 'finders' to 'done'. Each phase
+   * Which step the run is at: 'picking' until submit takes the doc picker's picks, 'finders' until next starts the
+   * merge, 'merge' until submit-groups builds the findings, then 'done'. With no findings to merge, next builds them, and the run goes from 'finders' to 'done'. Each phase
    * starts when the file that marks it is written, so this is the one place that knows which file that is.
    */
-  phase(): 'finders' | 'merge' | 'done' {
+  phase(): 'picking' | 'finders' | 'merge' | 'done' {
     if (exists(this.findingsFile)) return 'done';
-    return exists(this.#sourcesFile) ? 'merge' : 'finders';
+    if (exists(this.#sourcesFile)) return 'merge';
+    return exists(this.#unitsFile) ? 'finders' : 'picking';
   }
 
   /** Where submit keeps a finder's answer once it took it, so a later edit to the answer changes nothing. */
@@ -180,8 +215,14 @@ export class Run {
 
   /** Refuses once every finder is in, since the merge reads their answers from then on. */
   takingAnswers(): void {
-    if (this.phase() !== 'finders')
-      throw new Refused("Not taken: every finder is in, so the finders' answers can't change.");
+    const phase = this.phase();
+    if (phase === 'picking') {
+      throw new Refused(
+        `Not taken: the docs aren't picked yet, so no finder has a brief. Run \`${this.command('next')}\` to see ` +
+          'what the review is waiting on.',
+      );
+    }
+    if (phase !== 'finders') throw new Refused("Not taken: every finder is in, so the finders' answers can't change.");
   }
 
   /** Keep a finder's answer, its checked JSON text, while the finders' answers can still change. */
@@ -189,6 +230,11 @@ export class Run {
     this.takingAnswers();
     fs.mkdirSync(path.dirname(this.#accepted(finder)), { recursive: true });
     publish(this.#accepted(finder), text);
+  }
+
+  /** Whether any finder's answer is in yet. */
+  anyAnswered(): boolean {
+    return this.finders().some(([n]) => exists(this.#accepted(n)));
   }
 
   /** The finders whose answers aren't in, as finders() lists them. */
@@ -211,7 +257,7 @@ export class Run {
 
   /** Refuses until the merge has started. */
   merging(): void {
-    if (this.phase() === 'finders') {
+    if (this.phase() === 'picking' || this.phase() === 'finders') {
       throw new Refused(`The merge can't start yet: run \`${this.command('next')}\` to see whose answers aren't in.`);
     }
   }

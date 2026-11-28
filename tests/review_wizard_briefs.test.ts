@@ -113,9 +113,18 @@ describe('commands run through a shell', () => {
     const launcher = shell('review/wizard');
     const init = await c.wizard('init', '--base', c.base, '--head', 'HEAD', '--command', launcher);
     exits(init, 0);
-    const brief = /Run `(.+ brief 3)`/.exec(init.stdout)![1]!;
+    const bash = (line: string) => run(['bash', '-c', line], { cwd: c.repo, env: c.env });
+    const pickerBrief = (await bash(/Run `(.+ brief picker)`/.exec(init.stdout)![1]!)).stdout;
+    const picks = /Write your picks as JSON to `(.+?)`/.exec(pickerBrief)![1]!;
+    fs.writeFileSync(
+      picks,
+      JSON.stringify({ docs: [{ path: 'docs/testing.md', from: 'AGENTS.md', quote: 'testing' }] }),
+    );
+    exits(await bash(/\n\n(.+ submit picker)\n/.exec(pickerBrief)![1]!), 0);
+    const next = (await bash(/run `(.+ next)`/.exec(init.stdout)![1]!)).stdout;
+    const brief = /Run `(.+ brief \d+)` and follow what it says\.\nWhen all/.exec(next)![1]!;
     const text = (await run(['bash', '-c', brief], { cwd: c.repo, env: c.env })).stdout;
-    const submit = /\n\n(.+ submit 3)\n/.exec(text)![1]!;
+    const submit = /\n\n(.+ submit \d+)\n/.exec(text)![1]!;
     const answer = /Write your answer as JSON to `(.+?)`/.exec(text)![1]!;
     fs.writeFileSync(
       answer,

@@ -31,7 +31,7 @@ const AGENTS =
 const DOCS = {
   // A budget that splits the docs where the two packs' tables do: the instruction file, docs/testing.md and
   // docs/git.md at 26 and 22 characters, then docs/prose.md at 26.
-  'context-review.json': '{"unitChars": 50}\n',
+  'context-review.json': '{"steps": {"finders": {"unitChars": 50}}}\n',
   'docs/testing.md': '# Testing\n\nTest behavior.\n',
   'docs/git.md': '# Git\n\nSmall commits.\n',
   'docs/prose.md': '# Prose\n\nShort sentences.\n',
@@ -59,12 +59,25 @@ export class WizardCase extends GitCase {
     return run([...command('review/wizard'), ...args], { cwd: this.repo, env: this.env });
   }
 
-  /** What init printed, once it succeeded. The run folder it made is in every command it prints. */
+  /**
+   * What init printed, then what next printed once the doc picker picked the three docs the tables name. The run folder
+   * init made is in every command it prints.
+   */
   async init(): Promise<string> {
     const result = await this.wizard('init', '--base', this.base, '--head', 'HEAD', '--command', 'review');
     assert.equal(result.status, 0, result.stderr);
     this.runDir = /review --run (\S+) /.exec(result.stdout)![1]!;
-    return result.stdout;
+    const docs = ['docs/testing.md', 'docs/git.md', 'docs/prose.md'].map((doc) => ({
+      path: doc,
+      from: 'AGENTS.md',
+      quote: `\`${doc}\``,
+    }));
+    fs.writeFileSync(this.answerPath('picks.json'), JSON.stringify({ docs }));
+    const picked = await this.wizard('--run', this.runDir, 'submit', 'picker');
+    assert.equal(picked.status, 0, picked.stderr);
+    const next = await this.wizard('--run', this.runDir, 'next');
+    assert.equal(next.status, 0, next.stderr);
+    return `${result.stdout}${next.stdout}`;
   }
 
   /** A command as the wizard prints it for this run. */

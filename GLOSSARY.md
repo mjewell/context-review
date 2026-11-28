@@ -65,7 +65,7 @@ This tool: its CLI, its CI review and its skills. Its skill of the same name is 
 _Avoid_: for the CI review alone; call that the CI review
 
 **Unit**:
-The docs one finder checks: a run of the docs the walk reaches, in the order it reached them, up to the repo's `unitChars` characters.
+The docs one finder checks: a run of the review's docs, the instruction files then the picks, up to the repo's `steps.finders.unitChars` characters.
 
 **Finder**:
 An agent that checks a diff against one unit, or the uncovered finder.
@@ -92,14 +92,14 @@ The folder beside a run folder, in `context-review-answers`, where agents write 
 **Brief**:
 The prompt the wizard gives one finder, or the merging agent: the skill's prompt for it, with the commands it reads through and where its answer goes.
 
-**Walk**:
-Finding the docs a review reads: every instruction file, then each doc a pointer in one of them leads to, then each doc a pointer in those leads to, and so on.
+**Doc picker**:
+The agent that chooses which docs a review reads beyond the instruction files: each doc an agent working in the repo would read because a doc it already read points it there.
 
-**Pointer**:
-Text in a doc that names another doc: a backticked path, a Markdown link or an `@path` import. A pack table's row is one.
+**Pick**:
+One doc the doc picker chose, with the doc that points to it and the text that does, copied from one line.
 
 **Reason**:
-Why an agent would read a doc: the paths an instruction file applies to, or the block of text around a pointer to the doc, under its nearest heading. A table row's reason holds its `when`.
+Why an agent would read a doc: the paths an instruction file applies to, or the text a pick quotes.
 
 **Served doc**:
 A doc the wizard printed through `doc`. A unit's answer is taken only once every doc in the unit was served.

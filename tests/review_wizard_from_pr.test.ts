@@ -109,7 +109,7 @@ describe('findings from a CI review', () => {
     includes(result.stderr, 'Once it is checked out, run from-pr again.');
   });
 
-  test('lists the rule files with uncommitted changes', async (t) => {
+  test('lists the docs with uncommitted changes', async (t) => {
     const c = await FromPrCase.make(t);
     fs.appendFileSync(path.join(c.repo, 'docs/testing.md'), 'Mock nothing.\n');
     const result = await c.fromPr();
@@ -117,7 +117,7 @@ describe('findings from a CI review', () => {
     exits(result, 0);
     includes(
       result.stdout,
-      'These rule files have uncommitted changes, which the review reads as the rules at the head. ' +
+      'These docs have uncommitted changes, which the review reads as the rules at the head. ' +
         'Show the user this list before you go through the findings:\n  docs/testing.md\n',
     );
   });
