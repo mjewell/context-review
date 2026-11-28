@@ -92,6 +92,15 @@ The folder beside a run folder, in `context-review-answers`, where agents write 
 **Brief**:
 The prompt the wizard gives one finder, or the merging agent: the skill's prompt for it, with the commands it reads through and where its answer goes.
 
+**Walk**:
+Finding the docs a review reads: every instruction file, then each doc a pointer in one of them leads to, then each doc a pointer in those leads to, and so on.
+
+**Pointer**:
+Text in a doc that names another doc: a backticked path, a Markdown link or an `@path` import. A pack table's row is one.
+
+**Reason**:
+Why an agent would read a doc: the paths an instruction file applies to, or the block of text around a pointer to the doc, under its nearest heading. A table row's reason holds its `when`.
+
 **Served doc**:
 A doc the wizard printed through `doc`. A unit's answer is taken only once every doc in the unit was served.
 

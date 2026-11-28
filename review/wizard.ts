@@ -27,6 +27,7 @@ import { findingsIn, Rejected } from './report.ts';
 import { counted, newRun, Run } from './run.ts';
 import { errors, findingsSchema, groupsSchema, type Schema } from './schema.ts';
 import { snapshot } from './snapshot.ts';
+import { rendered, walk } from './walk.ts';
 
 function print(text: string, end = '\n'): void {
   process.stdout.write(text + end);
@@ -413,6 +414,11 @@ function submitGroups(args: Values): void {
   print(`${counted(findings.length, 'finding')} are in ${run.findingsFile}. Tell whoever started you, and stop.`);
 }
 
+/** Every doc the review reads, each with why an agent would read it. It needs no run, so anyone can see what a review reads. */
+function docsStep(): void {
+  process.stdout.write(rendered(walk(git('rev-parse', '--show-toplevel').trim())));
+}
+
 const PARSER: Parser = {
   prog: 'context-review',
   help: '',
@@ -451,6 +457,7 @@ const PARSER: Parser = {
         },
       ],
     },
+    docs: { help: 'list the docs the review reads, each with why an agent would read it' },
     brief: {
       help: "print one finder's prompt",
       positionals: [{ dest: 'finder', help: "the finder's number, as init lists them, or merge" }],
@@ -511,6 +518,7 @@ const PARSER: Parser = {
 
 const STEPS: Readonly<Record<string, (args: Values) => void | Promise<void>>> = {
   init,
+  docs: docsStep,
   brief,
   doc,
   files,
@@ -527,7 +535,7 @@ const STEPS: Readonly<Record<string, (args: Values) => void | Promise<void>>> = 
 export async function main(argv: readonly string[]): Promise<void> {
   const args = parse(PARSER, argv);
   const step = String(args.step);
-  if (step !== 'init' && step !== 'from-pr' && !args.run)
+  if (step !== 'init' && step !== 'docs' && step !== 'from-pr' && !args.run)
     usageError(usageOf(PARSER), 'review', `${step} needs --run, the run folder init made`);
   try {
     await STEPS[step]!(args);
