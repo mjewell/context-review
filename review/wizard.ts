@@ -1,47 +1,25 @@
 #!/usr/bin/env node
-/**
- * The review's wizard, which an agent runs one step at a time. Each command does the step's deterministic work, keeps
- * what it learned in the run folder, and prints what to do next, with every command to run in full. The orchestrator
- * starts the finders it names, each finder works through its unit with the commands its brief gives, and the wizard
- * refuses an answer until it's whole. A local review and a CI review run the same steps.
- */
-import fs from 'node:fs';
-import path from 'node:path';
 
 import { type Parser, parse, usageError, usageOf, type Values } from '../src/argparse.ts';
 import { runAsScript } from '../src/main.ts';
-import { exists } from '../src/paths.ts';
 import { dumps } from '../src/pyjson.ts';
-import { quote, repr } from '../src/pystr.ts';
+import { quote } from '../src/pystr.ts';
 import { Stop } from '../src/stop.ts';
 import { Change, commit, git, Refused } from './change.ts';
 import * as ciSummary from './ci_summary.ts';
-import {
-  type FoundAnswer,
-  instructionFiles,
-  markdownFiles,
-  type Pointer,
-  pointerErrors,
-  type Searched,
-  type Skipped,
-  searchedErrors,
-  skippedErrors,
-} from './docs.ts';
+import { instructionFiles, markdownFiles } from './docs.ts';
 import { type Cited, evidenceErrors } from './evidence.ts';
 import { type Finding, KINDS } from './finding.ts';
 import { GitHubError } from './github.ts';
 import { aKind, kindText } from './kinds.ts';
-import { paged } from './pages.ts';
+import { found, pickerBrief, read } from './picker.ts';
 import { prompt } from './prompts.ts';
-import { findingsIn, Rejected } from './report.ts';
+import { findingsIn, type Group, Rejected } from './report.ts';
 import { counted, newRun, Run } from './run.ts';
-import { errors, findingsSchema, foundSchema, groupsSchema, type Schema } from './schema.ts';
+import { findingsSchema, groupsSchema } from './schema.ts';
 import { snapshot } from './snapshot.ts';
-import { config, packed } from './units.ts';
-
-function print(text: string, end = '\n'): void {
-  process.stdout.write(text + end);
-}
+import { answer, page, print } from './steps.ts';
+import { config } from './units.ts';
 
 /** The rule files, of those the units name, with uncommitted changes, which the review reads as the head's rules. */
 function uncommitted(rules: readonly string[]): string[] {
@@ -159,122 +137,6 @@ function startFinders(run: Run): string {
   ].join('\n');
 }
 
-function pickerBrief(run: Run): void {
-  print(
-    prompt('picker-prompt.md', {
-      root: run.state.root,
-      read: run.command('read'),
-      found: run.command('found'),
-      files: run.command('files'),
-      diff: run.command('diff', '<path>'),
-      log: run.command('log'),
-      answer: run.answer('found.json'),
-      schema: JSON.stringify(foundSchema(), null, 1),
-    }),
-    '',
-  );
-}
-
-// About 5,000 tokens a round trip: a few small docs at once, so the picker waits on fewer, and a long doc alone.
-const BATCH_CHARS = 20_000;
-
-/** Serve the doc picker the next docs it hasn't answered for: the instruction files, then each doc found, in order. */
-function read(args: Values): void {
-  const run = new Run(String(args.run));
-  const batch = run.serveNext(BATCH_CHARS);
-  const docs = run.found();
-  const p = page(String(args.page));
-  // Only a doc served alone can take more than a page, since docs served together fit in one.
-  const served = batch.map((n) => {
-    const doc = docs[n]!;
-    const text = paged(doc, fs.readFileSync(path.join(run.state.root, doc), 'utf8'), p);
-    run.printed(n, p);
-    return `Doc ${n + 1} of ${docs.length} found so far: ${doc}\n\n${text}`;
-  });
-  if (batch.some((n) => run.unprinted(n).length)) {
-    print(served.join('\n\n'), '');
-    return;
-  }
-  const them = batch.length === 1 ? 'it' : 'each of them';
-  print(
-    `${served.join('\n\n')}\n` +
-      `When you have read ${them}, write your answer for ${them} as JSON to \`${run.answer('found.json')}\`, with ` +
-      `your tool for writing files, then run \`${run.command('found')}\`.`,
-  );
-}
-
-/** What's wrong with an answer's entries: one for each served doc, and none for a doc that wasn't served. */
-function coverageErrors(entries: readonly { doc: string }[], served: readonly string[]): string[] {
-  const named = entries.map((entry) => entry.doc);
-  return [
-    ...served
-      .filter((doc) => !named.includes(doc))
-      .map((doc) => `${doc} was served, but your answer has no entry for it`),
-    ...named
-      .filter((doc) => !served.includes(doc))
-      .map((doc) => `${doc} was not served, so your answer cant have an entry for it`),
-  ];
-}
-
-/** Take the doc picker's answers for the docs read served, and build the units once no doc found is unread. */
-function found(args: Values): void {
-  const run = new Run(String(args.run));
-  const command = run.command('found');
-  run.picking();
-  const waiting = run.awaiting();
-  if (!waiting.length) {
-    throw new Refused(`Not taken: no doc is served yet. Run \`${run.command('read')}\` to get one.`);
-  }
-  for (const n of waiting) {
-    const [first] = run.unprinted(n);
-    if (first) {
-      throw new Refused(
-        `Not taken: you didn't read every page of ${run.found()[n]}: run ` +
-          `\`${run.command('read', ...(first === 1 ? [] : [String(first)]))}\`, and read on from there.`,
-      );
-    }
-  }
-  const text = answer('answer', run.answer('found.json'), command, foundSchema(), 'hand it in');
-  const parsed: { answers: { doc: string; docs: Pointer[]; skipped: Skipped[] }[]; searched: Searched[] } =
-    JSON.parse(text);
-  const entries = parsed.answers;
-  const { root, instructions, unitChars } = run.state;
-  const before = run.found();
-  const served = waiting.map((n) => before[n]!);
-  const files = markdownFiles(root);
-  const wrong = [
-    ...coverageErrors(entries, served),
-    ...entries
-      .filter((entry) => served.includes(entry.doc))
-      .flatMap((entry) => [
-        ...pointerErrors(entry.docs, entry.doc, root, files, instructions),
-        ...skippedErrors(entry.skipped, entry.doc, root, files, instructions),
-      ]),
-    ...searchedErrors(parsed.searched, files, instructions),
-  ];
-  if (wrong.length) {
-    throw new Refused(
-      `Not taken: some of your answer isn't right:\n${wrong.map((line) => `  ${line}\n`).join('')}` +
-        `Fix it, then hand it in again with \`${command}\`.`,
-    );
-  }
-  const answers = waiting.map((n, i): [number, string] => {
-    const entry = entries.find((one) => one.doc === before[n])!;
-    const found: FoundAnswer = { docs: entry.docs, skipped: entry.skipped, searched: i ? [] : parsed.searched };
-    return [n, JSON.stringify(found)];
-  });
-  run.acceptFound(answers, (docs) => packed(docs, root, unitChars));
-  const docs = run.found();
-  if (run.phase() !== 'picking') {
-    print(
-      `Every doc found has been read: ${counted(docs.length, 'doc')}. Tell whoever started you that the docs are ` +
-        'picked, and stop.',
-    );
-    return;
-  }
-  print(`${counted(docs.length - before.length, 'new doc')}. Run \`${run.command('read')}\` for the next docs.`);
-}
-
 function brief(args: Values): void {
   const run = new Run(String(args.run));
   if (args.finder === 'merge') {
@@ -289,7 +151,7 @@ function brief(args: Values): void {
   const cmd = run.command();
   let name: string;
   let docs: string;
-  if (finder === run.uncovered) {
+  if (finder === 'uncovered') {
     // The uncovered finder searches every unit's docs for a rule that settles a choice, rather than reading each in
     // full, so it reads them with its own tools.
     name = 'uncovered-prompt.md';
@@ -346,13 +208,10 @@ function doc(args: Values): void {
       `The uncovered finder has no docs to read through doc: search them in the repo at ${run.state.root}.`,
     );
   }
-  print(run.serve(run.finder(String(args.kind), String(args.unit)), String(args.path), page(String(args.page))), '');
-}
-
-/** The page a step's argument names, from 1. */
-function page(text: string): number {
-  if (!/^\d+$/.test(text) || Number(text) < 1) throw new Refused(`${repr(text)} isn't a page: pages count from 1.`);
-  return Number(text);
+  if (args.kind !== 'finder') {
+    throw new Refused(`${args.kind} isnt a unit's finder: give it as the brief does, such as \`finder 0\`.`);
+  }
+  print(run.serve(run.unit(String(args.unit)), String(args.path), page(String(args.page))), '');
 }
 
 function files(args: Values): void {
@@ -372,43 +231,13 @@ function log(args: Values): void {
   print(new Run(String(args.run)).change().log(page(String(args.page))), '');
 }
 
-/**
- * The text of the answer an agent wrote to file, the file its brief named, once it's JSON in the schema's shape. The
- * answer can't be in the command itself: Claude Code refuses a command with a brace before a quote, which every JSON
- * object starts with.
- */
-function answer(noun: string, file: string, submit: string, shape: Schema, verb = 'submit'): string {
-  const it = noun === 'groups' ? 'them' : 'it';
-  const again = `then ${verb} ${it} again with \`${submit}\``;
-  if (!exists(file)) {
-    throw new Refused(
-      `Not taken: there is no ${noun} at ${file}. Write ${it} there as JSON, with your tool for writing ` +
-        `files, ${again}.`,
-    );
-  }
-  const text = fs.readFileSync(file, 'utf8');
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch (error) {
-    throw new Refused(`Not taken: your ${noun} isn't JSON: ${(error as Error).message}. Fix ${it}, ${again}.`);
-  }
-  const broken = errors(value, shape);
-  if (broken.length) {
-    throw new Refused(
-      `Not taken: your ${noun} breaks the schema:\n${broken.map((line) => `  ${line}\n`).join('')}Fix ${it}, ${again}.`,
-    );
-  }
-  return text;
-}
-
 function submit(args: Values): void {
   const run = new Run(String(args.run));
   const finder = run.finder(String(args.finder), args.n === null ? undefined : String(args.n));
   const command = run.command('submit', ...run.finderArgs(finder));
   // accept() refuses this too. Asking first puts it before any other refusal, since no fix would get the answer in.
   run.takingAnswers();
-  if (finder !== run.uncovered) {
+  if (finder !== 'uncovered') {
     const unread = run.unread(finder);
     if (unread.length) {
       const listed = unread
@@ -434,7 +263,7 @@ function submit(args: Values): void {
     );
   }
   run.accept(finder, text);
-  const name = finder === run.uncovered ? "the uncovered finder's answer" : `finder ${finder}`;
+  const name = finder === 'uncovered' ? "the uncovered finder's answer" : `finder ${finder}`;
   print(
     `${name[0]!.toUpperCase()}${name.slice(1)} is in, with ${counted(findings.length, 'finding')}. Tell whoever ` +
       `started you that ${name} is in, and stop.`,
@@ -594,19 +423,14 @@ function findingStep(args: Values): void {
 
 function submitGroups(args: Values): void {
   const run = new Run(String(args.run));
-  const phase = run.phase();
-  if (phase === 'finders') {
-    throw new Refused(
-      `Not taken: the merge hasn't started. Run \`${run.command('next')}\` to see whose answers aren't in.`,
-    );
-  }
+  run.merging();
   // A run that's done never changes: next prints its findings, so an agent that missed the first reply loses nothing.
   run.buildingFindings();
   const command = run.command('submit-groups');
   const text = answer('groups', run.answer('groups.json'), command, groupsSchema());
   let findings: Finding[];
   try {
-    findings = findingsIn(text, run.sources());
+    findings = findingsIn((JSON.parse(text) as { groups: Group[] }).groups, run.sources());
   } catch (error) {
     if (!(error instanceof Rejected)) throw error;
     throw new Refused(`Not taken: ${error.message}. Fix your groups, then submit them again with \`${command}\`.`);
@@ -614,6 +438,17 @@ function submitGroups(args: Values): void {
   run.finish(findings, text);
   print(`${counted(findings.length, 'finding')} are in ${run.findingsFile}. Tell whoever started you, and stop.`);
 }
+
+// Every step that prints a file prints it in pages, and an agent names one the same way in each.
+const PAGE = { dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' } as const;
+// init and from-pr each start a run, which keeps how an agent runs the wizard for every command it prints.
+const COMMAND = {
+  flag: '--command',
+  dest: 'command',
+  metavar: 'COMMAND',
+  required: true,
+  help: 'how an agent runs the wizard, such as "npx context-review@0.1.0"',
+} as const;
 
 const PARSER: Parser = {
   prog: 'context-review',
@@ -644,13 +479,7 @@ const PARSER: Parser = {
           dest: 'uncommitted',
           help: 'review the working files, as a commit made from them on top of HEAD, instead of a head',
         },
-        {
-          flag: '--command',
-          dest: 'command',
-          metavar: 'COMMAND',
-          required: true,
-          help: 'how an agent runs the wizard, ' + 'such as "npx context-review@0.1.0"',
-        },
+        COMMAND,
       ],
     },
     brief: {
@@ -666,20 +495,17 @@ const PARSER: Parser = {
         { dest: 'kind', help: 'finder, as the brief gives it' },
         { dest: 'unit', help: "the finder's number" },
         { dest: 'path', help: "the doc's path, as the brief lists it" },
-        { dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' },
+        PAGE,
       ],
     },
     files: { help: 'list the paths the change touches' },
     diff: {
       help: "print one path's diff, numbered",
-      positionals: [
-        { dest: 'path', help: 'a path files lists' },
-        { dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' },
-      ],
+      positionals: [{ dest: 'path', help: 'a path files lists' }, PAGE],
     },
     log: {
       help: "print the change's commits",
-      positionals: [{ dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' }],
+      positionals: [PAGE],
     },
     submit: {
       help: 'check the answer its brief named and take it',
@@ -690,7 +516,7 @@ const PARSER: Parser = {
     },
     read: {
       help: 'serve the doc picker the next docs to read',
-      positionals: [{ dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' }],
+      positionals: [PAGE],
     },
     found: { help: "check the doc picker's answer for the doc read served, and take it" },
     next: { help: 'print what to do now' },
@@ -707,13 +533,7 @@ const PARSER: Parser = {
           help: "the login the review workflow posts as: github-actions for the workflow's own token",
         },
         { flag: '--stale', dest: 'stale', help: 'go on with findings CI made before the PR last moved' },
-        {
-          flag: '--command',
-          dest: 'command',
-          metavar: 'COMMAND',
-          required: true,
-          help: 'how an agent runs the wizard, such as "npx context-review@0.1.0"',
-        },
+        COMMAND,
       ],
     },
     finding: {

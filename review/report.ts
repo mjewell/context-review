@@ -9,7 +9,6 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { parse } from '../src/argparse.ts';
 import { runAsScript } from '../src/main.ts';
-import { repr } from '../src/pystr.ts';
 import type { Finding, Kind, Report, RunFindings, Spot } from './finding.ts';
 import { clean } from './sanitize.ts';
 
@@ -19,7 +18,7 @@ export interface Source {
   readonly finding: Finding;
 }
 
-interface Group {
+export interface Group {
   readonly ids: string[];
   readonly kind: Kind;
   readonly headline: string;
@@ -38,22 +37,6 @@ function cleaned<T>(value: T): T {
 
 /** Groups the report can't be built from, with the reason. */
 export class Rejected extends Error {}
-
-function groupsIn(text: string): Group[] {
-  let output: unknown;
-  try {
-    output = JSON.parse(text);
-  } catch {
-    output = null;
-  }
-  const groups =
-    output !== null && typeof output === 'object' && !Array.isArray(output)
-      ? (output as Record<string, unknown>).groups
-      : undefined;
-  if (!Array.isArray(groups))
-    throw new Rejected(`the merge returned no groups: ${repr([...text].slice(0, 500).join(''))}`);
-  return groups as Group[];
-}
 
 /** The items in order, each once, by value. */
 function unique<T>(items: readonly T[]): T[] {
@@ -87,7 +70,7 @@ function built(group: Group, sources: ReadonlyMap<string, Finding>): Finding {
  * The groups, when they name every finder's finding exactly once and no other. A finding left out or named twice
  * would drop or repeat what a finder found without anything failing.
  */
-function checked(groups: Group[], sources: ReadonlyMap<string, Finding>): Group[] {
+function checked(groups: readonly Group[], sources: ReadonlyMap<string, Finding>): readonly Group[] {
   const named = groups.flatMap((group) => group.ids);
   const invented = unique(named.filter((id) => !sources.has(id)));
   if (invented.length) throw new Rejected(`the merge's groups name ${invented.join(', ')}, which no finder reported`);
@@ -98,10 +81,10 @@ function checked(groups: Group[], sources: ReadonlyMap<string, Finding>): Group[
   return groups;
 }
 
-/** The findings that the merging agent's groups, its answer's JSON text, build from the finders' findings. */
-export function findingsIn(groupsText: string, listed: readonly Source[]): Finding[] {
+/** The findings that the merging agent's groups, already checked against groupsSchema(), build from the finders' findings. */
+export function findingsIn(groups: readonly Group[], listed: readonly Source[]): Finding[] {
   const sources = new Map(listed.map((source) => [source.id, source.finding]));
-  return cleaned(checked(groupsIn(groupsText), sources).map((group) => built(group, sources)));
+  return cleaned(checked(groups, sources).map((group) => built(group, sources)));
 }
 
 /** The findings a review's wizard built, cleaned like the merge's, once they're for the head that was reviewed. */

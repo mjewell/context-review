@@ -57,7 +57,7 @@ describe('next', () => {
         ['0:0', 'A'],
         ['1:0', 'B'],
         ['1:1', 'C'],
-        ['3:0', 'D'],
+        ['uncovered:0', 'D'],
       ],
     );
   });
@@ -138,7 +138,7 @@ describe('the merge', () => {
       [
         ['0:0', 'A'],
         ['1:0', 'B'],
-        ['3:0', 'D'],
+        ['uncovered:0', 'D'],
       ],
     );
   });
@@ -154,6 +154,14 @@ describe('the merge', () => {
   test('brief refuses the merge before every finder is in', async (t) => {
     const c = await MergeCase.make(t);
     const result = await c.step('brief', 'merge');
+
+    exits(result, 1);
+    includes(result.stderr, `The merge can't start yet: run \`${c.command('next')}\` to see whose answers aren't in.`);
+  });
+
+  test('submit-groups refuses before every finder is in', async (t) => {
+    const c = await MergeCase.make(t);
+    const result = await c.submitGroups([{ ids: ['0:0'], kind: 'deviation', headline: 'H', take: 'T' }]);
 
     exits(result, 1);
     includes(result.stderr, `The merge can't start yet: run \`${c.command('next')}\` to see whose answers aren't in.`);
@@ -182,7 +190,7 @@ describe('the merge', () => {
     exits(result, 1);
     includes(
       result.stderr,
-      "Not taken: the merge's groups leave out 3:0. Fix your groups, then submit them again with " +
+      "Not taken: the merge's groups leave out uncovered:0. Fix your groups, then submit them again with " +
         `\`${c.command('submit-groups')}\`.`,
     );
   });
@@ -192,7 +200,7 @@ describe('the merge', () => {
     await c.allIn();
     const result = await c.submitGroups([
       { ids: ['0:0', '1:0'], kind: 'deviation', headline: 'One import, two rules', take: 'T' },
-      { ids: ['3:0'], kind: 'uncovered choice', headline: 'Where config lives', take: 'U' },
+      { ids: ['uncovered:0'], kind: 'uncovered choice', headline: 'Where config lives', take: 'U' },
     ]);
 
     exits(result, 0);
@@ -224,7 +232,7 @@ describe('the merge', () => {
     await c.allIn();
     await c.submitGroups([
       { ids: ['0:0', '1:0'], kind: 'deviation', headline: 'One import, two rules', take: 'T' },
-      { ids: ['3:0'], kind: 'uncovered choice', headline: 'Where config lives', take: 'U' },
+      { ids: ['uncovered:0'], kind: 'uncovered choice', headline: 'Where config lives', take: 'U' },
     ]);
 
     const done = (await c.step('next')).stdout;
@@ -243,13 +251,16 @@ describe('the merge', () => {
   test('refuses groups once the findings are built and keeps them', async (t) => {
     const c = await MergeCase.make(t);
     await c.allIn();
-    exits(await c.submitGroups([{ ids: ['0:0', '1:0', '3:0'], kind: 'deviation', headline: 'First', take: 'T' }]), 0);
+    exits(
+      await c.submitGroups([{ ids: ['0:0', '1:0', 'uncovered:0'], kind: 'deviation', headline: 'First', take: 'T' }]),
+      0,
+    );
     const file = path.join(c.runDir, 'findings.json');
     const before = fs.readFileSync(file, 'utf8');
 
     for (const groups of [
-      [{ ids: ['0:0', '1:0', '3:0'], kind: 'deviation', headline: 'First', take: 'T' }],
-      [{ ids: ['0:0', '1:0', '3:0'], kind: 'deviation', headline: 'Second', take: 'T' }],
+      [{ ids: ['0:0', '1:0', 'uncovered:0'], kind: 'deviation', headline: 'First', take: 'T' }],
+      [{ ids: ['0:0', '1:0', 'uncovered:0'], kind: 'deviation', headline: 'Second', take: 'T' }],
       [{ ids: ['0:0'], kind: 'deviation', headline: 'Third', take: 'T' }],
     ]) {
       const result = await c.submitGroups(groups);
@@ -374,7 +385,7 @@ describe("the merge's groups", () => {
       uncovered: [found({ kind: 'uncovered choice', spots: [spot('AGENTS.md', 3)], exemplars: ways })],
     });
 
-    const [finding] = await c.built([group(['0:0', '3:0'])]);
+    const [finding] = await c.built([group(['0:0', 'uncovered:0'])]);
 
     assert.deepEqual(finding.exemplars, ways);
     assert.deepEqual(finding.rules, [NUMBERS]);

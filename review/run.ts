@@ -30,6 +30,9 @@ export interface State {
   readonly answers: string;
 }
 
+/** A finder: a unit's, by the unit's number from 0, or the uncovered finder, which searches every unit's docs. */
+export type Finder = number | 'uncovered';
+
 /** A count and its noun, such as "1 doc" or "3 findings": every step's output and the finders' labels use it. */
 export function counted(count: number, noun: string): string {
   return `${count} ${noun}${count !== 1 ? 's' : ''}`;
@@ -199,20 +202,20 @@ export class Run {
     if (this.#answered() === docs.length) publish(this.#unitsFile, dumps(units(docs)));
   }
 
-  /** The uncovered finder's number, which comes after every unit's. */
-  get uncovered(): number {
-    return this.units.length;
-  }
-
   /**
    * The finder a command names, as next prints it: `finder <n>` for a unit's finder, or `uncovered`. A bare number is
    * refused, so a log line always says which agent a step is for.
    */
-  finder(role: string, n: string | undefined): number {
-    if (role === 'uncovered' && n === undefined) return this.uncovered;
+  finder(role: string, n: string | undefined): Finder {
+    if (role === 'uncovered' && n === undefined) return 'uncovered';
     if (role !== 'finder' || n === undefined) {
       throw new Refused(`${role} isnt a finder: name one as next does, such as \`finder 0\` or \`uncovered\`.`);
     }
+    return this.unit(n);
+  }
+
+  /** The unit a unit's finder is named by, from its number as a command gives it. */
+  unit(n: string): number {
     if (!/^\d+$/.test(n) || Number(n) >= this.units.length) {
       throw new Refused(
         `There is no finder ${n}: next named finders 0 to ${this.units.length - 1}, and the uncovered finder.`,
@@ -222,59 +225,58 @@ export class Run {
   }
 
   /** How a command names a finder, the way finder() reads it back. */
-  finderArgs(finder: number): string[] {
-    return finder === this.uncovered ? ['uncovered'] : ['finder', String(finder)];
+  finderArgs(finder: Finder): string[] {
+    return finder === 'uncovered' ? ['uncovered'] : ['finder', String(finder)];
   }
 
   /** The file a finder writes its answer to, in the answers folder. */
-  finderAnswer(finder: number): string {
-    return this.answer(finder === this.uncovered ? 'uncovered.json' : `finder-${finder}.json`);
+  finderAnswer(finder: Finder): string {
+    return this.answer(finder === 'uncovered' ? 'uncovered.json' : `finder-${finder}.json`);
   }
 
   /**
-   * The folder that marks which of a unit's docs doc printed, one empty file for each, so finders running at once
-   * never write the same file.
+   * Mark a page of a doc as printed for one reader: the doc picker, or a unit's finder. Each mark is an empty file in
+   * the reader's own folder, named for the doc's number in its list and the page, so readers running at once never write
+   * the same file, and submit and found can check that every page was read.
    */
-  #served(unit: number): string {
-    return path.join(this.folder, 'served', `unit-${unit}`);
+  #markPrinted(reader: string, n: number, page: number): void {
+    const folder = path.join(this.folder, 'printed', reader);
+    fs.mkdirSync(folder, { recursive: true });
+    publish(path.join(folder, `${n}.${page}`), '');
   }
 
-  /**
-   * One page of a unit's doc, by its path, once that page is marked served. Marking it here is what lets submit check
-   * that every page of every doc was read, so no step prints a doc without it.
-   */
-  serve(unit: number, docPath: string, page: number): string {
-    const n = this.units[unit]!.indexOf(docPath) + 1;
-    if (!n) throw new Refused(`${docPath} isnt one of finder ${unit}'s docs: run each doc command its brief lists.`);
-    const text = paged(docPath, fs.readFileSync(path.join(this.state.root, docPath), 'utf8'), page);
-    fs.mkdirSync(this.#served(unit), { recursive: true });
-    publish(path.join(this.#served(unit), `${n}.${page}`), '');
-    return text;
-  }
-
-  /** The pages of the unit's docs that doc hasn't printed yet, each doc by its number in the unit's brief, from 1. */
-  unread(unit: number): { n: number; path: string; page: number }[] {
-    return this.units[unit]!.flatMap((docPath, i) =>
-      this.#pages(docPath)
-        .map((page) => ({ n: i + 1, path: docPath, page }))
-        .filter(({ n, page }) => !exists(path.join(this.#served(unit), `${n}.${page}`))),
+  /** The pages of a doc, by its number in the reader's list, that weren't printed for that reader yet. */
+  #unprinted(reader: string, n: number, docPath: string): number[] {
+    const pages = count(fs.readFileSync(path.join(this.state.root, docPath), 'utf8'));
+    return Array.from({ length: pages }, (_, i) => i + 1).filter(
+      (page) => !exists(path.join(this.folder, 'printed', reader, `${n}.${page}`)),
     );
   }
 
-  /** Each page of the doc at the head, by its number from 1. */
-  #pages(docPath: string): number[] {
-    const pages = count(fs.readFileSync(path.join(this.state.root, docPath), 'utf8'));
-    return Array.from({ length: pages }, (_, i) => i + 1);
+  /** One page of a unit's doc, by its path, once that page is marked printed, so no step prints a doc without it. */
+  serve(unit: number, docPath: string, page: number): string {
+    const n = this.units[unit]!.indexOf(docPath);
+    if (n < 0) throw new Refused(`${docPath} isnt one of finder ${unit}'s docs: run each doc command its brief lists.`);
+    const text = paged(docPath, fs.readFileSync(path.join(this.state.root, docPath), 'utf8'), page);
+    this.#markPrinted(`unit-${unit}`, n, page);
+    return text;
   }
 
-  /** Mark a page of the doc read served as printed, by the doc's number from 0. */
+  /** The pages of the unit's docs that doc hasn't printed yet. */
+  unread(unit: number): { path: string; page: number }[] {
+    return this.units[unit]!.flatMap((docPath, n) =>
+      this.#unprinted(`unit-${unit}`, n, docPath).map((page) => ({ path: docPath, page })),
+    );
+  }
+
+  /** Mark a page of a doc read served as printed, by the doc's number from 0. */
   printed(n: number, page: number): void {
-    publish(this.#picker(`printed-${n}.${page}`), '');
+    this.#markPrinted('picker', n, page);
   }
 
   /** The pages of a doc read served that it hasn't printed yet, by the doc's number from 0. */
   unprinted(n: number): number[] {
-    return this.#pages(this.found()[n]!).filter((page) => !exists(this.#picker(`printed-${n}.${page}`)));
+    return this.#unprinted('picker', n, this.found()[n]!);
   }
 
   /**
@@ -330,8 +332,8 @@ export class Run {
   }
 
   /** Where submit keeps a finder's answer once it took it, so a later edit to the answer changes nothing. */
-  #accepted(finder: number): string {
-    return path.join(this.folder, 'accepted', `unit-${finder}.json`);
+  #accepted(finder: Finder): string {
+    return path.join(this.folder, 'accepted', finder === 'uncovered' ? 'uncovered.json' : `unit-${finder}.json`);
   }
 
   /** Refuses once every finder is in, since the merge reads their answers from then on. */
@@ -347,7 +349,7 @@ export class Run {
   }
 
   /** Keep a finder's answer, its checked JSON text, while the finders' answers can still change. */
-  accept(finder: number, text: string): void {
+  accept(finder: Finder, text: string): void {
     this.takingAnswers();
     fs.mkdirSync(path.dirname(this.#accepted(finder)), { recursive: true });
     publish(this.#accepted(finder), text);
@@ -359,12 +361,13 @@ export class Run {
   }
 
   /** The finders whose answers aren't in, as finders() lists them. */
-  waiting(): [number, string, string][] {
+  waiting(): [Finder, string, string][] {
     return this.finders().filter(([n]) => !exists(this.#accepted(n)));
   }
 
   /**
-   * Start the merge, once every finder is in: number every finder's findings as <finder>:<index>, so the merging agent
+   * Start the merge, once every finder is in: number every finder's findings as <finder>:<index>, such as 0:1 or
+   * uncovered:0, so the merging agent
    * can answer with ids and a script can build each finding from the ones it names.
    */
   startMerge(): Source[] {
@@ -378,7 +381,8 @@ export class Run {
 
   /** Refuses until the merge has started. */
   merging(): void {
-    if (this.phase() === 'picking' || this.phase() === 'finders') {
+    const phase = this.phase();
+    if (phase === 'picking' || phase === 'finders') {
       throw new Refused(`The merge can't start yet: run \`${this.command('next')}\` to see whose answers aren't in.`);
     }
   }
@@ -390,10 +394,10 @@ export class Run {
   }
 
   /** Each finder's number, its label, and the one-line prompt the orchestrator gives it. */
-  finders(): [number, string, string][] {
+  finders(): [Finder, string, string][] {
     const labels = this.units.map((unit) => (unit.length === 1 ? unit[0]! : counted(unit.length, 'doc')));
-    const named: [number, string][] = labels.map((label, n) => [n, `finder ${n}, ${label}`]);
-    named.push([this.uncovered, 'the uncovered finder']);
+    const named: [Finder, string][] = labels.map((label, n) => [n, `finder ${n}, ${label}`]);
+    named.push(['uncovered', 'the uncovered finder']);
     return named.map(([n, label]) => [
       n,
       label,

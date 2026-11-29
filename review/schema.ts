@@ -20,6 +20,7 @@ export interface Schema {
   readonly items?: Schema;
   readonly enum?: readonly unknown[];
   readonly minItems?: number;
+  readonly minimum?: number;
   readonly description?: string;
 }
 
@@ -31,6 +32,7 @@ const KNOWN = new Set([
   'items',
   'enum',
   'minItems',
+  'minimum',
   'description',
 ]);
 const ARTICLES = {
@@ -81,6 +83,9 @@ function broken(value: unknown, schema: Schema, where: string | null): string[] 
   const kind = schema.type;
   if (kind && !isType(value, kind)) return [`${named} must be ${ARTICLES[kind]}`];
   const found: string[] = [];
+  if (schema.minimum !== undefined && (value as number) < schema.minimum) {
+    found.push(`${named} must be at least ${schema.minimum}`);
+  }
   if (kind === 'object') {
     const object = value as Record<string, unknown>;
     const properties = schema.properties ?? {};
