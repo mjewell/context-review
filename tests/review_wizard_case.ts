@@ -81,7 +81,7 @@ export class WizardCase extends GitCase {
     return ['review', '--run', this.runDir, ...args].join(' ');
   }
 
-  /** Where an agent writes one of this run's answers, such as unit-1.json. */
+  /** Where an agent writes one of this run's answers, such as unit-1.json or uncovered.json. */
   answerPath(name: string): string {
     return path.join(this.env.TMPDIR!, 'context-review-answers', path.basename(this.runDir), name);
   }
@@ -154,15 +154,16 @@ export function deviation(headline = 'Tests reach into a private helper', file =
 
 /** A finder at the end of its brief: it read its docs, writes its answer where the brief says, and submits it. */
 export class SubmitCase extends StartedCase {
-  submit(finder: number, findings: string | readonly unknown[]): Promise<Result> {
+  /** A finder's answer, by its unit's number or as the uncovered finder, written where its brief says, then submitted. */
+  submit(finder: number | 'uncovered', findings: string | readonly unknown[]): Promise<Result> {
     const text = typeof findings === 'string' ? findings : JSON.stringify({ findings });
-    fs.writeFileSync(this.answerPath(`unit-${finder}.json`), text);
-    return this.step('submit', String(finder));
+    fs.writeFileSync(this.answerPath(finder === 'uncovered' ? 'uncovered.json' : `unit-${finder}.json`), text);
+    return this.step('submit', ...(finder === 'uncovered' ? ['uncovered'] : ['unit', String(finder)]));
   }
 
   async readDocs(unit: number, count: number): Promise<void> {
     for (let n = 1; n <= count; n++) {
-      const result = await this.step('doc', String(unit), String(n));
+      const result = await this.step('doc', 'unit', String(unit), String(n));
       assert.equal(result.status, 0, result.stderr);
     }
   }
@@ -180,7 +181,10 @@ export class MergeCase extends SubmitCase {
     await this.submitUnit(0, 1, [deviation('A')]);
     await this.submitUnit(1, 2, [deviation('B')]);
     await this.submitUnit(2, 1, []);
-    assert.equal((await this.submit(3, [{ ...deviation('D'), kind: 'uncovered choice', rules: [] }])).status, 0);
+    assert.equal(
+      (await this.submit('uncovered', [{ ...deviation('D'), kind: 'uncovered choice', rules: [] }])).status,
+      0,
+    );
     assert.equal((await this.step('next')).status, 0);
   }
 }

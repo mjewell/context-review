@@ -249,8 +249,8 @@ describe('the doc picker', () => {
     );
     const next = (await c.step('next')).stdout;
     includes(next, 'The docs are picked, in 2 units.');
-    includes(next, `  unit 0, AGENTS.md: Run \`review --run ${c.runDir} brief 0\``);
-    includes(next, `  unit 1, docs/a.md: Run \`review --run ${c.runDir} brief 1\``);
+    includes(next, `  unit 0, AGENTS.md: Run \`review --run ${c.runDir} brief unit 0\``);
+    includes(next, `  unit 1, docs/a.md: Run \`review --run ${c.runDir} brief unit 1\``);
   });
 
   test('refuses to serve or take more once every doc is read', async (t) => {
@@ -267,7 +267,7 @@ describe('the doc picker', () => {
     const c = await PickerCase.make(t);
     await c.start();
     includes((await c.step('next')).stdout, "Waiting on the doc picker, which hasn't read every doc it found yet.");
-    assert.equal((await c.step('brief', '0')).status, 1);
+    assert.equal((await c.step('brief', 'unit', '0')).status, 1);
   });
 });
 
@@ -367,7 +367,7 @@ describe('what the picker leaves out', () => {
     await c.step('read');
     await c.found({ 'AGENTS.md': [] }, { skipped: { 'AGENTS.md': [SKIP_A] } });
     await c.step('next');
-    const brief = (await c.step('brief', '1')).stdout;
+    const brief = (await c.step('brief', 'uncovered')).stdout;
     includes(brief, '- `AGENTS.md`\n- `docs/a.md`\n');
   });
 });

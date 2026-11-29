@@ -285,7 +285,7 @@ function brief(args: Values): void {
     pickerBrief(run);
     return;
   }
-  const finder = run.finder(String(args.finder));
+  const finder = run.finder(String(args.finder), args.n === null ? undefined : String(args.n));
   const cmd = run.command();
   let name: string;
   let docs: string;
@@ -301,7 +301,7 @@ function brief(args: Values): void {
   } else {
     name = 'unit-prompt.md';
     docs = run.units[finder]!.map(
-      (docPath, n) => `- \`${docPath}\`: run \`${run.command('doc', String(finder), String(n + 1))}\`\n`,
+      (docPath, n) => `- \`${docPath}\`: run \`${run.command('doc', 'unit', String(finder), String(n + 1))}\`\n`,
     ).join('');
   }
   print(
@@ -310,8 +310,8 @@ function brief(args: Values): void {
       diff: `what \`${cmd} diff <path>\` prints, one path at a time, for the paths \`${cmd} files\` lists`,
       log: `what \`${cmd} log\` prints`,
       docs: docs.replace(/\n+$/, ''),
-      answer: run.answer(`unit-${finder}.json`),
-      submit: run.command('submit', String(finder)),
+      answer: run.finderAnswer(finder),
+      submit: run.command('submit', ...run.finderArgs(finder)),
       schema: JSON.stringify(findingsSchema(), null, 1),
     }),
     '',
@@ -340,7 +340,13 @@ function sourcesStep(args: Values): void {
 
 function doc(args: Values): void {
   const run = new Run(String(args.run));
-  print(run.serve(run.finder(String(args.unit)), String(args.n), page(String(args.page))), '');
+  // Only a unit's finder reads docs through doc. The uncovered finder searches them with its own tools.
+  if (args.kind !== 'unit') {
+    throw new Refused(
+      `The uncovered finder has no docs to read through doc: search them in the repo at ${run.state.root}.`,
+    );
+  }
+  print(run.serve(run.finder('unit', String(args.unit)), String(args.n), page(String(args.page))), '');
 }
 
 /** The page a step's argument names, from 1. */
@@ -398,8 +404,8 @@ function answer(noun: string, file: string, submit: string, shape: Schema, verb 
 
 function submit(args: Values): void {
   const run = new Run(String(args.run));
-  const finder = run.finder(String(args.finder));
-  const command = run.command('submit', String(finder));
+  const finder = run.finder(String(args.finder), args.n === null ? undefined : String(args.n));
+  const command = run.command('submit', ...run.finderArgs(finder));
   // accept() refuses this too. Asking first puts it before any other refusal, since no fix would get the answer in.
   run.takingAnswers();
   if (finder !== run.uncovered) {
@@ -407,7 +413,7 @@ function submit(args: Values): void {
     if (unread.length) {
       const listed = unread
         .map(({ n, path: docPath, page: p }) => {
-          const args = p === 1 ? [String(finder), String(n)] : [String(finder), String(n), String(p)];
+          const args = ['unit', String(finder), String(n), ...(p === 1 ? [] : [String(p)])];
           return `${docPath} through \`${run.command('doc', ...args)}\``;
         })
         .join(', ');
@@ -418,7 +424,7 @@ function submit(args: Values): void {
       );
     }
   }
-  const text = answer('answer', run.answer(`unit-${finder}.json`), command, findingsSchema());
+  const text = answer('answer', run.finderAnswer(finder), command, findingsSchema());
   const findings: Cited[] = JSON.parse(text).findings;
   const missing = evidenceErrors(findings, run.state.head, run.state.root);
   if (missing.length) {
@@ -649,11 +655,15 @@ const PARSER: Parser = {
     },
     brief: {
       help: "print one finder's prompt",
-      positionals: [{ dest: 'finder', help: "the finder's number, as next lists them, or picker or merge" }],
+      positionals: [
+        { dest: 'finder', help: 'unit, uncovered, picker or merge, as next names them' },
+        { dest: 'n', nargs: '?', help: "the unit's number, after unit" },
+      ],
     },
     doc: {
       help: "print one of a unit's docs",
       positionals: [
+        { dest: 'kind', help: 'unit, as the brief gives it' },
         { dest: 'unit', help: "the unit's number" },
         { dest: 'n', help: "the doc's number in the unit's brief" },
         { dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' },
@@ -673,7 +683,10 @@ const PARSER: Parser = {
     },
     submit: {
       help: 'check the answer its brief named and take it',
-      positionals: [{ dest: 'finder', help: "the finder's number" }],
+      positionals: [
+        { dest: 'finder', help: 'unit or uncovered, as the brief gives it' },
+        { dest: 'n', nargs: '?', help: "the unit's number, after unit" },
+      ],
     },
     read: {
       help: 'serve the doc picker the next docs to read',

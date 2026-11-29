@@ -84,11 +84,11 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     m: merging agent
     o -> w: init
     w -> o: "start these finders, each with this prompt"
-    o -> f: "Run `brief n`"
-    f -> w: "brief n"
+    o -> f: "Run `brief unit n`"
+    f -> w: "brief unit n"
     w -> f: "prompt, doc commands, schema"
     f -> w: "doc, files, diff, log"
-    f -> w: "submit n < answer file"
+    f -> w: "submit unit n < answer file"
     w -> f: "taken, or what's missing"
     f -> o: "unit n is in"
     o -> w: next
@@ -142,6 +142,8 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
       - Rejected: the answer in the command, such as in a heredoc. Claude Code refuses a command with a brace before a quote, which every JSON object starts with, even when it writes a file
       - The skill allows the wizard's command for the turn the finders start in. A headless run allows it at startup, and an interactive session asks about the [[orchestrator|orchestrator's]] later calls, and about each answer it writes outside the repo
     - Agents run each command exactly as printed, and the wizard takes only the arguments it names, spelled out
+      - A command names a finder by its role, as `unit 2` or `uncovered`, never by a bare number, so each line of a run's log says which agent a step is for
+        - Rejected: a random ID for each finder, to stop an agent guessing another's. `submit` already refuses an answer for a unit whose docs weren't all printed, and no run has shown an agent acting for another finder
       - Why: Claude Code refused commands that wrapped one in a shell variable or a `cd`, and each refusal cost the agent a turn
       - Why: an allowed command prefix passes any arguments after it, and a shortened option would otherwise count as the full one
 - In CI, four jobs find, pair and post the [[findings]], as [[review-threads|threads]] and one summary comment. Only the last can write to the PR {#ci-review}
