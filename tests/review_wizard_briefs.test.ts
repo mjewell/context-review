@@ -173,7 +173,7 @@ describe('commands run through a shell', () => {
     exits(init, 0);
     const bash = (line: string) => run(['bash', '-c', line], { cwd: c.repo, env: c.env });
     const pickerBrief = (await bash(/Run `(.+ brief picker)`/.exec(init.stdout)![1]!)).stdout;
-    const readDoc = /Run `(.+ read)` to get the next doc/.exec(pickerBrief)![1]!;
+    const readDoc = /Then run `(.+ read)`\. It serves/.exec(pickerBrief)![1]!;
     const handIn = /Then run `(.+ found)`/.exec(pickerBrief)![1]!;
     const foundFile = /Write your answer as JSON to `(.+?)`/.exec(pickerBrief)![1]!;
     for (let done = false; !done; ) {

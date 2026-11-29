@@ -152,7 +152,7 @@ describe('the wizard from the npm package', () => {
     const brief = await packaged(c, '--run', c.runDir, 'brief', 'picker');
 
     exits(brief, 0);
-    assert.ok(brief.stdout.startsWith("You're picking the docs a context review"), brief.stdout.slice(0, 80));
+    assert.ok(brief.stdout.startsWith("You're the doc picker of a context review"), brief.stdout.slice(0, 80));
   });
 
   test('passes a refusal through', async (t) => {
