@@ -25,8 +25,8 @@ describe('next', () => {
     assert.equal(
       result.stdout,
       "Waiting on 2 finders, whose answers aren't in yet:\n" +
-        `  unit 1, 2 docs: Run \`${c.command('brief', '1')}\` and follow what it says.\n` +
-        `  the uncovered finder: Run \`${c.command('brief', '3')}\` and follow what it says.\n` +
+        `  finder 1, 2 docs: Run \`${c.command('brief', 'finder', '1')}\` and follow what it says.\n` +
+        `  the uncovered finder: Run \`${c.command('brief', 'uncovered')}\` and follow what it says.\n` +
         'If one of them stopped without its answer going in, start it again in the foreground, with the same ' +
         'prompt. ' +
         `When they have all answered, run \`${c.command('next')}\` again.\n`,
@@ -38,7 +38,7 @@ describe('next', () => {
     await c.submitUnit(0, 1, [deviation('A')]);
     await c.submitUnit(1, 2, [deviation('B'), deviation('C')]);
     await c.submitUnit(2, 1, []);
-    assert.equal((await c.submit(3, [{ ...deviation('D'), kind: 'uncovered choice', rules: [] }])).status, 0);
+    assert.equal((await c.submit('uncovered', [{ ...deviation('D'), kind: 'uncovered choice', rules: [] }])).status, 0);
 
     const result = await c.step('next');
 
@@ -67,7 +67,7 @@ describe('next', () => {
     await c.submitUnit(0, 1, [deviation('A')]);
     await c.submitUnit(1, 2, []);
     await c.submitUnit(2, 1, []);
-    await c.submit(3, []);
+    await c.submit('uncovered', []);
     await c.step('next');
 
     const result = await c.submit(1, []);
@@ -81,7 +81,7 @@ describe('next', () => {
     await c.submitUnit(0, 1, []);
     await c.submitUnit(1, 2, []);
     await c.submitUnit(2, 1, []);
-    await c.submit(3, []);
+    await c.submit('uncovered', []);
 
     const first = await c.step('next');
     const again = await c.step('next');
@@ -309,7 +309,7 @@ class GroupCase extends SubmitCase {
     ] as const) {
       await this.submitUnit(unit, docs, findings);
     }
-    assert.equal((await this.submit(3, uncovered)).status, 0);
+    assert.equal((await this.submit('uncovered', uncovered)).status, 0);
     assert.equal((await this.step('next')).status, 0);
   }
 
