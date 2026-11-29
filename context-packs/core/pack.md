@@ -1,5 +1,5 @@
 ---
 from: https://github.com/mjewell/agent-config.git
 path: packs/core
-ref: 3f42c1e9fa39789b6882a6ee42f9e65581e8b170
+ref: 4087becc0168698532c34ef516e8fd054a7dd762
 ---
