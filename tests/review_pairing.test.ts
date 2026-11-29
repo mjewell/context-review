@@ -138,10 +138,18 @@ describe('pair-check', () => {
 
   test('refuses an answer that isnt pairs', async (t) => {
     const c = await CheckCase.make(t);
-    const run = await c.check('');
+    for (const [answer, says] of [
+      ['', 'isnt JSON'],
+      ['{}', 'the answer needs pairs'],
+      [JSON.stringify({ pairs: [{ finding: '0', thread: 'T_1' }] }), 'pairs[0].finding must be an integer'],
+      [JSON.stringify({ pairs: [{ finding: 0, thread: 'T_1', why: 'same' }] }), 'pairs[0] has why'],
+    ] as const) {
+      const run = await c.check(answer);
 
-    exits(run, 1);
-    includes(run.stderr, 'no pairs');
+      assert.equal(run.status, 1, answer);
+      includes(run.stderr, says, answer);
+      assert.ok(!fs.existsSync(path.join(c.root, 'paired.json')), answer);
+    }
   });
 });
 
@@ -314,9 +322,16 @@ describe('comment-check', () => {
 
   test('refuses an answer that isnt commentary', async (t) => {
     const c = await CommentCase.make(t);
-    const run = await c.commentCheck('{}');
+    for (const [answer, says] of [
+      ['', 'isnt JSON'],
+      ['{}', 'the answer needs commentary'],
+      [JSON.stringify({ commentary: [{ finding: 0, text: 5 }] }), 'commentary[0].text must be a string'],
+    ] as const) {
+      const run = await c.commentCheck(answer);
 
-    exits(run, 1);
-    includes(run.stderr, 'no commentary');
+      assert.equal(run.status, 1, answer);
+      includes(run.stderr, says, answer);
+      assert.ok(!('commentary' in c.matched()), answer);
+    }
   });
 });

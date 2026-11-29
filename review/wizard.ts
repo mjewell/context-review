@@ -33,7 +33,7 @@ import { GitHubError } from './github.ts';
 import { aKind, kindText } from './kinds.ts';
 import { paged } from './pages.ts';
 import { prompt } from './prompts.ts';
-import { findingsIn, Rejected } from './report.ts';
+import { findingsIn, type Group, Rejected } from './report.ts';
 import { counted, newRun, Run } from './run.ts';
 import { errors, findingsSchema, foundSchema, groupsSchema, type Schema } from './schema.ts';
 import { snapshot } from './snapshot.ts';
@@ -606,7 +606,7 @@ function submitGroups(args: Values): void {
   const text = answer('groups', run.answer('groups.json'), command, groupsSchema());
   let findings: Finding[];
   try {
-    findings = findingsIn(text, run.sources());
+    findings = findingsIn((JSON.parse(text) as { groups: Group[] }).groups, run.sources());
   } catch (error) {
     if (!(error instanceof Rejected)) throw error;
     throw new Refused(`Not taken: ${error.message}. Fix your groups, then submit them again with \`${command}\`.`);

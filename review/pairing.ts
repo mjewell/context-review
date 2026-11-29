@@ -16,9 +16,10 @@ import { fail, Stop } from '../src/stop.ts';
 import { compact, line, output } from './args.ts';
 import type { Report } from './finding.ts';
 import { clean } from './sanitize.ts';
+import { errors, type Schema } from './schema.ts';
 import type { Shown, Thread } from './trust.ts';
 
-const SCHEMA = {
+const SCHEMA: Schema = {
   type: 'object',
   additionalProperties: false,
   required: ['pairs'],
@@ -55,7 +56,7 @@ Threads, by id, with where each is and the comment context-review opened it with
 
 Answer with the pairs, each a new finding's number and a thread's id.`;
 
-const COMMENTARY = {
+const COMMENTARY: Schema = {
   type: 'object',
   additionalProperties: false,
   required: ['commentary'],
@@ -171,30 +172,38 @@ function commentPrompt(args: Values): void {
   output('claude-args', claudeArgs(COMMENTARY, String(args.model)));
 }
 
-/** What an agent's structured output holds, or null when the file isn't JSON. */
-function answered(file: string): unknown {
+/**
+ * What an agent's structured output holds, once it's JSON in the schema's shape. what names the step in the error, such
+ * as "the pairing".
+ */
+function answered<T>(file: string, schema: Schema, what: string): T {
+  let value: unknown;
   try {
-    return load<unknown>(file);
+    value = load<unknown>(file);
   } catch {
-    return null;
+    fail(`context-review: ${what} returned an answer that isnt JSON: ${start(file)}`);
   }
-}
-
-function listIn(answer: unknown, key: string): unknown[] | null {
-  if (answer === null || typeof answer !== 'object' || Array.isArray(answer)) return null;
-  const value = (answer as Record<string, unknown>)[key];
-  return Array.isArray(value) ? value : null;
+  const broken = errors(value, schema);
+  if (broken.length) {
+    fail(
+      `context-review: ${what} returned an answer that breaks its schema:\n${broken.map((l) => `  ${l}`).join('\n')}`,
+    );
+  }
+  return value as T;
 }
 
 function commentCheck(args: Values): void {
   const pairing = load<{ pairs: Pair[] }>(String(args.paired));
-  const paired = new Set((pairing.pairs as Pair[]).map((pair) => pair.finding));
+  const paired = new Set(pairing.pairs.map((pair) => pair.finding));
   const commentary: { finding: number; text: string }[] = [];
   if (args.commentary !== null) {
-    const items = listIn(answered(String(args.commentary)), 'commentary');
-    if (!items) fail(`context-review: the commentary step returned no commentary: ${start(String(args.commentary))}`);
+    const items = answered<{ commentary: { finding: number; text: string }[] }>(
+      String(args.commentary),
+      COMMENTARY,
+      'the commentary step',
+    ).commentary;
     const seen = new Set<number>();
-    for (const item of items as { finding: number; text: string }[]) {
+    for (const item of items) {
       const [finding, text] = [item.finding, clean(item.text)];
       if (!paired.has(finding))
         fail(`context-review: the commentary names finding ${finding}, which isn't paired with a thread.`);
@@ -229,14 +238,10 @@ function pairCheck(args: Values): void {
   const findings = load<Report>(String(args.report)).findings;
   const threads = new Set(load<Thread[]>(String(args.threads)).map((thread) => thread.id));
   let pairs: Pair[] = [];
-  if (args.pairs !== null) {
-    const listed = listIn(answered(String(args.pairs)), 'pairs');
-    if (!listed) fail(`context-review: the pairing returned no pairs: ${start(String(args.pairs))}`);
-    pairs = listed as Pair[];
-  }
+  if (args.pairs !== null) pairs = answered<{ pairs: Pair[] }>(String(args.pairs), SCHEMA, 'the pairing').pairs;
   const [seenFindings, seenThreads] = [new Set<number>(), new Set<string>()];
   for (const { finding, thread } of pairs) {
-    if (!(finding >= 0 && finding < findings.length)) {
+    if (finding >= findings.length) {
       fail(`context-review: the pairing names finding ${finding}, and the review has ${findings.length}.`);
     }
     if (!threads.has(thread))
@@ -246,11 +251,7 @@ function pairCheck(args: Values): void {
     seenFindings.add(finding);
     seenThreads.add(thread);
   }
-  fs.writeFileSync(
-    String(args.out),
-    dumps({ pairs: pairs.map(({ finding, thread }) => ({ finding, thread })) }),
-    'utf8',
-  );
+  fs.writeFileSync(String(args.out), dumps({ pairs }), 'utf8');
 }
 
 const report = {
