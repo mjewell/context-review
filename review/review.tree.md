@@ -38,6 +38,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
       - The picker answers for each doc it's served, and `found` checks the answer
         - For each doc it's served, the picker names the docs a coding agent would read because that doc points there, each with the line that does. Each new one joins the queue, and the wizard serves it once
         - `found` checks that each is a Markdown file git would commit, quoted from a line of the doc served. Nothing checks what it left out
+        - A doc longer than a page, see [[pages]], is served alone, and `found` takes its answer once every page was printed
       - Two pickers could share the queue once one proves too slow
         - `read` would wait while the other holds docs, since its answers can add more
         - Why: the largest docs set we review, about 140,000 characters, would take about 7 turns, under a minute
@@ -116,7 +117,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
         - A file whose existence is part of the state, such as an accepted answer or a phase's file, is written beside its name and then renamed, so a write cut short changes no state
         - Once the [[findings]] are built, `submit-groups` refuses any groups, so a done run never changes. `next` still prints its findings
     - A finder's brief is the wizard's prompt for its kind, with the commands that read its docs and the change, and its answer's schema {#brief}
-      - `doc` prints one of the unit's docs and marks it served. `submit` takes a unit's answer only once every doc in it was served, and only in the schema's shape
+      - `doc` prints a page of one of the unit's docs, see [[pages]], and marks it served. `submit` takes a unit's answer only once every page of every doc in it was served, and only in the schema's shape
         - Why: the wizard keeps its own record of what it printed, so the check needs no transcript, see [[doc-names]]
       - `submit` also refuses an answer whose spot names no line of its file at the head, or whose [[rules|rule]] names no file in the checkout, and says which finding and field
         - A spot may be outside the diff, since the report decides which spot a thread can open on
@@ -252,7 +253,9 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
   - Agents read the change through the wizard, which runs one fixed git command for each of `files`, `diff` and `log` {#change-commands}
     - The agent sends a path and a page number, never a revision. A path must be one the change touches, and is taken literally, so `*` names only a file called `*`
     - Diffs run without external diff drivers or text conversion, since a PR picks a path's diff driver
-    - Output comes in pages of 1,000 lines, so one call can't fill the agent's context
+    - Output comes in pages of at most 20,000 characters, as from every step that prints a file. A page ends at a line break, unless one line is longer than a page {#pages}
+      - Why: Claude Code shows about 30,000 characters of a command's output, and saves the rest to a file CI's agent can't read
+      - Rejected: pages of 1,000 lines, which at 30 characters a line already reach that limit
     - Each diff line the head has starts with its line number there
       - Why: reading the diff as one file, the agent gave line numbers past the end of the files they named
   - The trust filter passes a reply to an agent only when its author can write to the repo now, or the review wrote it {#trust-filter}

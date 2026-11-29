@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 
 import { excludes, exits, includes } from './expect.ts';
 import { deviation, StartedCase, WizardCase } from './review_wizard_case.ts';
-import { run, shell } from './scripts.ts';
+import { type Result, run, shell } from './scripts.ts';
 
 /** A started run, and what brief prints for one finder. */
 class BriefCase extends StartedCase {
@@ -40,7 +40,10 @@ describe('brief', () => {
         `- \`docs/git.md\`: run \`${c.command('doc', '1', '2')}\`\n`,
     );
     excludes(brief, 'prose.md');
-    includes(brief, 'Read each doc only through its command, so the review knows it was read.');
+    includes(
+      brief,
+      'Read each doc only through its command, so the review knows it was read, and read every page of a long doc.',
+    );
     includes(brief, `\`${c.command('files')}\``);
     includes(brief, `\`${c.command('diff', '<path>')}\``);
     includes(
@@ -85,6 +88,26 @@ describe('brief', () => {
   });
 });
 
+/** A started run whose docs/testing.md is three pages long, so it's a unit of its own: unit 1. */
+class LongDocCase extends WizardCase {
+  protected override async setUp(): Promise<void> {
+    await super.setUp();
+    this.commit('Lengthen the testing doc', {
+      'docs/testing.md': `# Testing\n\n${`${'Test behavior. '.repeat(100)}\n`.repeat(30)}`,
+    });
+    await this.init();
+  }
+
+  step(...args: string[]): Promise<Result> {
+    return this.wizard('--run', this.runDir, ...args);
+  }
+
+  submit(): Promise<Result> {
+    fs.writeFileSync(this.answerPath('unit-1.json'), JSON.stringify({ findings: [] }));
+    return this.step('submit', '1');
+  }
+}
+
 /** doc prints one of a unit's docs, as the file is at the head. */
 describe('doc', () => {
   test('prints the doc a units brief numbers', async (t) => {
@@ -93,6 +116,29 @@ describe('doc', () => {
 
     exits(result, 0);
     assert.equal(result.stdout, '# Git\n\nSmall commits.\n');
+  });
+
+  test('prints a doc longer than a page in pages', async (t) => {
+    const c = await LongDocCase.make(t);
+    const first = await c.step('doc', '1', '1');
+    const last = await c.step('doc', '1', '1', '3');
+
+    exits(first, 0);
+    assert.ok(first.stdout.startsWith('# Testing\n\nTest behavior.'), first.stdout.slice(0, 40));
+    assert.ok(first.stdout.endsWith('\n(page 1 of 3: run it again with page 2 for more)\n'), first.stdout.slice(-80));
+    assert.ok(last.stdout.endsWith('\n(page 3 of 3)\n'), last.stdout.slice(-80));
+  });
+
+  test('counts a doc read only once every page of it is printed', async (t) => {
+    const c = await LongDocCase.make(t);
+    await c.step('doc', '1', '1');
+    await c.step('doc', '1', '1', '3');
+    const refused = await c.submit();
+
+    exits(refused, 1);
+    includes(refused.stderr, `you didn't read docs/testing.md through \`${c.command('doc', '1', '1', '2')}\``);
+    await c.step('doc', '1', '1', '2');
+    exits(await c.submit(), 0);
   });
 
   test('refuses a doc the unit doesnt have', async (t) => {

@@ -55,7 +55,7 @@ class ChangeCase extends GitCase {
   }
 }
 
-/** files lists what the change touches, so a finder can pick what to read and how many pages each takes. */
+/** files lists what the change touches, so a finder can pick what to read and see how long each diff is. */
 describe('files', () => {
   test('lists each changed path with the lines in its diff', async (t) => {
     const c = await ChangeCase.make(t);
@@ -209,37 +209,72 @@ describe('diff', () => {
   });
 });
 
-/** A change that adds a file of 2500 lines. */
+/** A change that adds a file of 600 lines of 100 characters, about 64,000 characters of diff. */
 class PagingCase extends ChangeCase {
   protected override async setUp(): Promise<void> {
     await super.setUp();
-    this.commit('Add a long file', { 'long.txt': Array.from({ length: 2500 }, (_, n) => `${n + 1}\n`).join('') });
+    const lines = Array.from({ length: 600 }, (_, n) => `${String(n + 1).padStart(4, '0')} ${'x'.repeat(95)}\n`);
+    this.commit('Add a long file', { 'long.txt': lines.join('') });
   }
 }
 
-/** Long output comes in pages of 1000 lines, so one step can't fill a finder's context. */
-describe('pages', () => {
-  test('gives the first page and says how to get the next', async (t) => {
-    const c = await PagingCase.make(t);
-    const lines = (await c.text('diff', 'long.txt')).trimEnd().split('\n');
+/** A page's text, and the line after it that says where it is. */
+function split(page: string): [string, string] {
+  const at = page.lastIndexOf('\n', page.length - 2);
+  return [page.slice(0, at + 1), page.slice(at + 1, -1)];
+}
 
-    assert.equal(lines.length, 1001);
-    assert.equal(lines[999], ' 994 +994');
-    assert.equal(lines[1000], '(page 1 of 3: run it again with page 2 for more)');
+/** Every page of a path's diff, from the first. */
+async function allPages(c: ChangeCase, file: string): Promise<string[]> {
+  const first = await c.text('diff', file);
+  const count = Number(/^\(page 1 of (\d+)/m.exec(split(first)[1])![1]);
+  const rest = [];
+  for (let n = 2; n <= count; n++) rest.push(await c.text('diff', file, String(n)));
+  return [first, ...rest];
+}
+
+/** Long output comes in pages of 20,000 characters, under what Claude Code shows of a command's output whole. */
+describe('pages', () => {
+  test('gives pages of at most 20,000 characters, each ending at a line break, and says how to get the next', async (t) => {
+    const c = await PagingCase.make(t);
+    const pages = await allPages(c, 'long.txt');
+
+    assert.ok(pages.length >= 3, `${pages.length} pages`);
+    for (const page of pages) {
+      const [text] = split(page);
+      assert.ok(text.length <= 20_000, `${text.length} characters`);
+      assert.ok(/ x+\n$/.test(text), text.slice(-40));
+    }
+    assert.equal(split(pages[0]!)[1], `(page 1 of ${pages.length}: run it again with page 2 for more)`);
+    assert.equal(split(pages.at(-1)!)[1], `(page ${pages.length} of ${pages.length})`);
   });
 
-  test('gives a later page', async (t) => {
+  test('gives every line once across the pages, in order', async (t) => {
     const c = await PagingCase.make(t);
-    const lines = (await c.text('diff', 'long.txt', '3')).trimEnd().split('\n');
+    const text = (await allPages(c, 'long.txt')).map((page) => split(page)[0]).join('');
+    const numbers = [...text.matchAll(/\+(\d{4}) x/g)].map((m) => Number(m[1]));
 
-    // The diff has 2506 lines: six of header, then one per line of the file.
-    assert.equal(lines[0], '1995 +1995');
-    assert.deepEqual(lines.slice(-2), ['2500 +2500', '(page 3 of 3)']);
+    assert.deepEqual(
+      numbers,
+      Array.from({ length: 600 }, (_, n) => n + 1),
+    );
+  });
+
+  test('splits a line longer than a page inside the line', async (t) => {
+    const c = await ChangeCase.make(t);
+    c.commit('Add a wide file', { 'wide.txt': `${'w'.repeat(50_000)}\n` });
+    const pages = await allPages(c, 'wide.txt');
+
+    assert.equal(pages.length, 3);
+    // A page that ends inside the line gets a line break before the line that says where it is.
+    for (const page of pages) assert.ok(page.length <= 20_100, `${page.length} characters`);
+    includes(pages.map((page) => split(page)[0].replace(/\n$/, '')).join(''), 'w'.repeat(50_000));
   });
 
   test('refuses a page past the last and one that isnt a page', async (t) => {
     const c = await PagingCase.make(t);
-    includes((await c.step('diff', 'long.txt', '4')).stderr, 'long.txt has 3 pages.');
+    const count = (await allPages(c, 'long.txt')).length;
+    includes((await c.step('diff', 'long.txt', String(count + 1))).stderr, `long.txt has ${count} pages.`);
     for (const page of ['0', 'two', '-1']) {
       const result = await c.step('diff', 'long.txt', page);
 

@@ -9,9 +9,8 @@ import { spawnSync } from 'node:child_process';
 import { parse } from '../src/argparse.ts';
 import { runAsScript } from '../src/main.ts';
 import { repr, splitlines } from '../src/pystr.ts';
+import { paged } from './pages.ts';
 
-// How many lines a tool returns at most, so one call can't fill the agent's context.
-const LINES = 1000;
 const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
 /** A call the wizard won't run, with the reason for the agent. */
@@ -78,35 +77,20 @@ export class Change {
   }
 
   log(page = 1): string {
-    return paged(
-      'the log',
-      splitlines(git('log', '--no-decorate', '--format=medium', `${this.start}..${this.head}`)),
-      page,
-    );
+    const lines = splitlines(git('log', '--no-decorate', '--format=medium', `${this.start}..${this.head}`));
+    return paged('the log', lines.map((line) => `${line}\n`).join(''), page);
   }
 
   diff(path: string, page = 1): string {
     if (!this.paths().includes(checked(path))) throw new Refused(`${path} isn't one of the paths the change touches.`);
-    return paged(path, this.lines(path), page);
+    return paged(
+      path,
+      this.lines(path)
+        .map((line) => `${line}\n`)
+        .join(''),
+      page,
+    );
   }
-}
-
-/** How many pages a tool's output of count lines takes. */
-function pages(count: number): number {
-  return Math.max(Math.ceil(count / LINES), 1);
-}
-
-/** One page of the lines, with a line after it that says where it is when there's more than one. */
-function paged(name: string, lines: readonly string[], page: number): string {
-  const count = pages(lines.length);
-  if (page > count) throw new Refused(`${name} has ${count} pages.`);
-  const text = lines
-    .slice((page - 1) * LINES, page * LINES)
-    .map((line) => `${line}\n`)
-    .join('');
-  if (count === 1) return text;
-  const more = page < count ? `: run it again with page ${page + 1} for more` : '';
-  return `${text}(page ${page} of ${count}${more})\n`;
 }
 
 /** The path, once it's a path from the repo root that doesn't climb out of it. */
