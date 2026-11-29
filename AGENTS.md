@@ -112,11 +112,12 @@ Edit only files I own. Plugins, synced skills, and installed dependencies belong
 | Committing, pushing, creating a git worktree, or opening or updating a PR | `context-packs/gen/core/git-and-prs.md` |
 | Adding or changing a rule, an instruction file (AGENTS.md, CLAUDE.md) or a pack doc | `context-packs/gen/core/instruction-files.md` |
 | Writing or editing a skill (`**/SKILL.md`) | `context-packs/gen/core/skill-authoring.md` |
+| Writing a skill whose work a step script drives, building or changing a step script, or writing the prompt for an agent one starts | `context-packs/gen/core/step-scripts.md` |
 | Drafting an overview or diagram of how a system or codebase works, such as a page or diagram of its flows, its parts, or how its files connect | `context-packs/gen/core/system-overviews.md` |
 | Writing or changing tests, or fixing a bug | `context-packs/gen/core/testing.md` |
 | Writing commit messages, PR titles or descriptions, changelog entries, READMEs, or anything else others will read without session context | `context-packs/gen/core/writing-for-humans.md` |
 <!-- context-packs:pack-end core -->
-<!-- context-packs:end sha256:4f5c0e0f74e8 -->
+<!-- context-packs:end sha256:2b13724564f6 -->
 
 ## Project
 
