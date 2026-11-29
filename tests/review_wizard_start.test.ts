@@ -25,7 +25,7 @@ describe('init', () => {
     );
     includes(out, `unit 0, AGENTS.md: Run \`${c.command('brief', '0')}\` and follow what it says.`);
     includes(out, `unit 1, 2 docs: Run \`${c.command('brief', '1')}\` and follow what it says.`);
-    includes(out, `unit 2, 1 doc: Run \`${c.command('brief', '2')}\` and follow what it says.`);
+    includes(out, `unit 2, docs/prose.md: Run \`${c.command('brief', '2')}\` and follow what it says.`);
     includes(out, `the uncovered finder: Run \`${c.command('brief', '3')}\` and follow what it says.`);
     includes(out, `When all of them have answered, run \`${c.command('next')}\`.`);
     assert.ok(fs.statSync(c.runDir).isDirectory());
@@ -41,7 +41,7 @@ describe('init', () => {
   });
 
   // The review reads the rules from the checkout, so an uncommitted edit to one is judged as the head's rule.
-  test('lists the rule files with uncommitted changes', async (t) => {
+  test('lists the docs with uncommitted changes', async (t) => {
     const c = await WizardCase.make(t);
     fs.appendFileSync(path.join(c.repo, 'docs/testing.md'), 'Mock nothing.\n');
     fs.appendFileSync(path.join(c.repo, 'AGENTS.md'), 'Keep it short.\n');
@@ -51,13 +51,13 @@ describe('init', () => {
 
     includes(
       out,
-      'These rule files have uncommitted changes, which the review reads as the rules at the head. ' +
-        'Show the user this list before you start the finders:\n  AGENTS.md\n  docs/testing.md\n\n',
+      'These docs have uncommitted changes, which the review reads as the rules at the head. ' +
+        'Show the user this list before you start the doc picker:\n  AGENTS.md\n  docs/testing.md\n\n',
     );
     assert.ok(!out.includes('src/app.py'), out);
   });
 
-  test('lists no rule files when none has uncommitted changes', async (t) => {
+  test('lists no docs when none has uncommitted changes', async (t) => {
     const c = await WizardCase.make(t);
     fs.appendFileSync(path.join(c.repo, 'src/app.py'), 'y = 3\n');
 
@@ -149,10 +149,10 @@ describe('the wizard from the npm package', () => {
     exits(init, 0);
     c.runDir = /review --run (\S+) /.exec(init.stdout)![1]!;
 
-    const brief = await packaged(c, '--run', c.runDir, 'brief', '1');
+    const brief = await packaged(c, '--run', c.runDir, 'brief', 'picker');
 
     exits(brief, 0);
-    assert.ok(brief.stdout.startsWith("You're checking one unit of a context review."), brief.stdout.slice(0, 80));
+    assert.ok(brief.stdout.startsWith("You're picking the docs a context review"), brief.stdout.slice(0, 80));
   });
 
   test('passes a refusal through', async (t) => {

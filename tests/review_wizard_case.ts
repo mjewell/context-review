@@ -29,14 +29,17 @@ const AGENTS =
   `# Repo\n\n<!-- context-packs:start -->\n${BODY}` +
   `<!-- context-packs:end sha256:${createHash('sha256').update(BODY).digest('hex').slice(0, 12)} -->\n`;
 const DOCS = {
+  // A budget that splits the docs where the two packs' tables do: the instruction file, docs/testing.md and
+  // docs/git.md at 26 and 22 characters, then docs/prose.md at 26.
+  'context-review.json': '{"steps": {"finders": {"unitChars": 50}}}\n',
   'docs/testing.md': '# Testing\n\nTest behavior.\n',
   'docs/git.md': '# Git\n\nSmall commits.\n',
   'docs/prose.md': '# Prose\n\nShort sentences.\n',
 };
 
 /**
- * A repo whose instruction file has two packs' tables, so the review has two pack units after the instruction file's,
- * and a change on top of its base that edits one file and adds another. The wizard runs in it the way an agent runs
+ * A repo whose instruction file has two packs' tables, and a unitChars that splits their docs into two units after the
+ * instruction file's, and a change on top of its base that edits one file and adds another. The wizard runs in it the way an agent runs
  * it, as a command.
  */
 export class WizardCase extends GitCase {
@@ -56,12 +59,21 @@ export class WizardCase extends GitCase {
     return run([...command('review/wizard'), ...args], { cwd: this.repo, env: this.env });
   }
 
-  /** What init printed, once it succeeded. The run folder it made is in every command it prints. */
+  /**
+   * What init printed, then what next printed once the doc picker picked the three docs the tables name. The run folder
+   * init made is in every command it prints.
+   */
   async init(): Promise<string> {
     const result = await this.wizard('init', '--base', this.base, '--head', 'HEAD', '--command', 'review');
     assert.equal(result.status, 0, result.stderr);
     this.runDir = /review --run (\S+) /.exec(result.stdout)![1]!;
-    return result.stdout;
+    const docs = ['docs/testing.md', 'docs/git.md', 'docs/prose.md'].map((doc) => ({ path: doc, quote: `\`${doc}\`` }));
+    await pickAll((...args) => this.wizard('--run', this.runDir, ...args), this.answerPath('found.json'), {
+      'AGENTS.md': docs,
+    });
+    const next = await this.wizard('--run', this.runDir, 'next');
+    assert.equal(next.status, 0, next.stderr);
+    return `${result.stdout}${next.stdout}`;
   }
 
   /** A command as the wizard prints it for this run. */
@@ -72,6 +84,35 @@ export class WizardCase extends GitCase {
   /** Where an agent writes one of this run's answers, such as unit-1.json. */
   answerPath(name: string): string {
     return path.join(this.env.TMPDIR!, 'context-review-answers', path.basename(this.runDir), name);
+  }
+}
+
+/** A doc the doc picker reports: its path, and the text in the doc it read that points there. */
+export interface Pointer {
+  readonly path: string;
+  readonly quote: string;
+}
+
+/**
+ * The doc picker's loop, run through step: read each doc the wizard serves, and hand in the pointers given for its path,
+ * or none, until the wizard says every doc is read. The docs read, in the order it served them.
+ */
+export async function pickAll(
+  step: (...args: string[]) => Promise<Result>,
+  answer: string,
+  pointers: Readonly<Record<string, readonly Pointer[]>>,
+): Promise<string[]> {
+  const read: string[] = [];
+  for (;;) {
+    const served = await step('read');
+    assert.equal(served.status, 0, served.stderr);
+    const docs = [...served.stdout.matchAll(/^Doc \d+ of \d+ found so far: (.+)$/gm)].map((m) => m[1]!);
+    read.push(...docs);
+    const answers = docs.map((doc) => ({ doc, docs: pointers[doc] ?? [] }));
+    fs.writeFileSync(answer, JSON.stringify({ answers }));
+    const taken = await step('found');
+    assert.equal(taken.status, 0, taken.stderr);
+    if (taken.stdout.startsWith('Every doc found has been read')) return read;
   }
 }
 

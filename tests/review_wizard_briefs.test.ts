@@ -20,6 +20,15 @@ class BriefCase extends StartedCase {
  * and the change, and where its answer goes.
  */
 describe('brief', () => {
+  test('names the repo the finders read, whatever folder they start in', async (t) => {
+    const c = await BriefCase.make(t);
+    const checkedOut = `The change's head is checked out at \`${fs.realpathSync(c.repo)}\``;
+    includes(await c.brief('1'), checkedOut);
+    includes(await c.brief('3'), checkedOut);
+    excludes(await c.brief('1'), 'current folder');
+    excludes(await c.brief('3'), 'current folder');
+  });
+
   test('names each of a units docs with the command that reads it', async (t) => {
     const c = await BriefCase.make(t);
     const brief = await c.brief('1');
@@ -39,7 +48,7 @@ describe('brief', () => {
       'Run each command exactly as it is printed here, one per Bash call, with no variables, `cd` or ' +
         '`&&` around it.',
     );
-    includes(brief, 'Read the code at the head in the current folder.');
+    includes(brief, 'Read the code at the head there.');
     excludes(brief, 'Grep');
     includes(
       brief,
@@ -67,12 +76,12 @@ describe('brief', () => {
     includes(brief, `\n\n${c.command('submit', '3')}\n\n`);
   });
 
-  test('refuses a finder init didnt name', async (t) => {
+  test('refuses a finder next didnt name', async (t) => {
     const c = await BriefCase.make(t);
     const result = await c.wizard('--run', c.runDir, 'brief', '4');
 
     exits(result, 1);
-    includes(result.stderr, 'There is no finder 4: init named finders 0 to 3.');
+    includes(result.stderr, 'There is no finder 4: next named finders 0 to 3.');
   });
 });
 
@@ -99,7 +108,10 @@ describe('doc', () => {
     const result = await c.step('doc', '3', '1');
 
     exits(result, 1);
-    includes(result.stderr, 'The uncovered finder has no docs to read through doc: search them in the current folder.');
+    includes(
+      result.stderr,
+      `The uncovered finder has no docs to read through doc: search them in the repo at ${fs.realpathSync(c.repo)}.`,
+    );
   });
 });
 
@@ -113,9 +125,26 @@ describe('commands run through a shell', () => {
     const launcher = shell('review/wizard');
     const init = await c.wizard('init', '--base', c.base, '--head', 'HEAD', '--command', launcher);
     exits(init, 0);
-    const brief = /Run `(.+ brief 3)`/.exec(init.stdout)![1]!;
+    const bash = (line: string) => run(['bash', '-c', line], { cwd: c.repo, env: c.env });
+    const pickerBrief = (await bash(/Run `(.+ brief picker)`/.exec(init.stdout)![1]!)).stdout;
+    const readDoc = /Run `(.+ read)` to get the next doc/.exec(pickerBrief)![1]!;
+    const handIn = /Then run `(.+ found)`/.exec(pickerBrief)![1]!;
+    const foundFile = /Write your answer as JSON to `(.+?)`/.exec(pickerBrief)![1]!;
+    for (let done = false; !done; ) {
+      const served = (await bash(readDoc)).stdout;
+      const answers = [...served.matchAll(/^Doc \d+ of \d+ found so far: (.+)$/gm)].map(([, doc]) => ({
+        doc,
+        docs: doc === 'AGENTS.md' ? [{ path: 'docs/testing.md', quote: 'testing' }] : [],
+      }));
+      fs.writeFileSync(foundFile, JSON.stringify({ answers }));
+      const taken = await bash(handIn);
+      exits(taken, 0);
+      done = taken.stdout.startsWith('Every doc found has been read');
+    }
+    const next = (await bash(/run `(.+ next)`/.exec(init.stdout)![1]!)).stdout;
+    const brief = /Run `(.+ brief \d+)` and follow what it says\.\nWhen all/.exec(next)![1]!;
     const text = (await run(['bash', '-c', brief], { cwd: c.repo, env: c.env })).stdout;
-    const submit = /\n\n(.+ submit 3)\n/.exec(text)![1]!;
+    const submit = /\n\n(.+ submit \d+)\n/.exec(text)![1]!;
     const answer = /Write your answer as JSON to `(.+?)`/.exec(text)![1]!;
     fs.writeFileSync(
       answer,

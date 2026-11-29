@@ -10,6 +10,7 @@ import { exists } from '../src/paths.ts';
 import { dumps } from '../src/pyjson.ts';
 import { quote } from '../src/pystr.ts';
 import { Change, Refused } from './change.ts';
+import type { Doc, Pointer } from './docs.ts';
 import type { Finding, RunFinding, RunFindings } from './finding.ts';
 import type { Source } from './report.ts';
 
@@ -20,7 +21,11 @@ export interface State {
   readonly head: string;
   readonly root: string;
   readonly command: string;
-  readonly units: string[][];
+  /** The instruction files, which every review reads, before the doc picker adds to them. */
+  readonly instructions: string[];
+  /** The model the doc picker runs on, and the most characters of docs one finder reads, from the repo's settings. */
+  readonly pickerModel: string;
+  readonly unitChars: number;
   readonly answers: string;
 }
 
@@ -73,8 +78,109 @@ export class Run {
     return path.join(this.state.answers, name);
   }
 
+  /** The file holding the units, which submit writes once it takes the picks, so it marks that the finders can start. */
+  get #unitsFile(): string {
+    return path.join(this.folder, 'units.json');
+  }
+
+  /** The docs each finder checks, once the doc picker's picks are in. */
   get units(): string[][] {
-    return this.state.units;
+    if (!exists(this.#unitsFile)) {
+      throw new Refused(
+        `The docs aren't picked yet, so no finder has a brief: run \`${this.command('next')}\` to see what the ` +
+          'review is waiting on.',
+      );
+    }
+    return JSON.parse(fs.readFileSync(this.#unitsFile, 'utf8'));
+  }
+
+  /** The one-line prompt the orchestrator gives the doc picker. */
+  get picker(): string {
+    return `Run \`${this.command('brief', 'picker')}\` and follow what it says.`;
+  }
+
+  /** A file of the doc picker's loop, in the run folder. */
+  #picker(name: string): string {
+    return path.join(this.folder, 'picker', name);
+  }
+
+  /** How many docs found took an answer for, which is also the number of the doc read serves next, from 0. */
+  #answered(): number {
+    let n = 0;
+    while (exists(this.#picker(`found-${n}.json`))) n++;
+    return n;
+  }
+
+  /**
+   * The docs found so far, in the order they were found: the instruction files, then each new doc an answer names. A
+   * doc named again gains a reason, not a second place. It's worked out from the answers found took, so no file holds a
+   * list that could fall out of step with them.
+   */
+  found(): Doc[] {
+    const docs: Doc[] = this.state.instructions.map((file) => ({
+      path: file,
+      reasons: [{ kind: 'instructions', folder: path.posix.dirname(file).replace(/^\.$/, '') }],
+    }));
+    for (let n = 0; exists(this.#picker(`found-${n}.json`)); n++) {
+      const from = docs[n]!.path;
+      const pointers: Pointer[] = JSON.parse(fs.readFileSync(this.#picker(`found-${n}.json`), 'utf8')).docs;
+      for (const pointer of pointers) {
+        const reason = { kind: 'pointer', from, quote: pointer.quote } as const;
+        const seen = docs.find((doc) => doc.path === pointer.path);
+        if (seen) seen.reasons.push(reason);
+        else docs.push({ path: pointer.path, reasons: [reason] });
+      }
+    }
+    return docs;
+  }
+
+  /** Refuses once every doc found is read, since the units are built from them then. */
+  picking(): void {
+    if (this.phase() !== 'picking') {
+      throw new Refused('Every doc found has been read, so there is nothing more to read. Tell whoever started you.');
+    }
+  }
+
+  /**
+   * The docs read serves, by their numbers from 0: the first docs without an answer, as many as fit in chars, or the
+   * first alone when it's bigger. Each is marked served, so found knows which docs an answer is about, and serving
+   * again before their answers are in serves the same docs.
+   */
+  serveNext(chars: number): number[] {
+    this.picking();
+    const waiting = this.awaiting();
+    if (waiting.length) return waiting;
+    const docs = this.found();
+    const batch: number[] = [];
+    let size = 0;
+    for (let n = this.#answered(); n < docs.length; n++) {
+      const length = fs.readFileSync(path.join(this.state.root, docs[n]!.path), 'utf8').length;
+      if (batch.length && size + length > chars) break;
+      batch.push(n);
+      size += length;
+    }
+    fs.mkdirSync(this.#picker(''), { recursive: true });
+    for (const n of batch) publish(this.#picker(`served-${n}`), '');
+    return batch;
+  }
+
+  /** The docs read served last whose answers aren't in yet, by their numbers from 0. */
+  awaiting(): number[] {
+    const waiting: number[] = [];
+    for (let n = this.#answered(); exists(this.#picker(`served-${n}`)); n++) waiting.push(n);
+    return waiting;
+  }
+
+  /**
+   * Keep the doc picker's answer for each doc it was served, each the JSON text of the docs that one points to, in the
+   * order they were served. Once that leaves no doc found unread, keep the units built from them too, which start the
+   * finders.
+   */
+  acceptFound(answers: readonly [number, string][], units: (docs: readonly string[]) => string[][]): void {
+    this.picking();
+    for (const [n, text] of answers) publish(this.#picker(`found-${n}.json`), text);
+    const docs = this.found();
+    if (this.#answered() === docs.length) publish(this.#unitsFile, dumps(units(docs.map((doc) => doc.path))));
   }
 
   /** The uncovered finder's number, which comes after every unit's. */
@@ -85,7 +191,7 @@ export class Run {
   /** The finder a number names, once init named it. */
   finder(text: string): number {
     if (!/^\d+$/.test(text) || Number(text) > this.uncovered) {
-      throw new Refused(`There is no finder ${text}: init named finders 0 to ${this.uncovered}.`);
+      throw new Refused(`There is no finder ${text}: next named finders 0 to ${this.uncovered}.`);
     }
     return Number(text);
   }
@@ -104,7 +210,9 @@ export class Run {
    */
   serve(unit: number, n: string): string {
     if (unit === this.uncovered) {
-      throw new Refused('The uncovered finder has no docs to read through doc: search them in the current folder.');
+      throw new Refused(
+        `The uncovered finder has no docs to read through doc: search them in the repo at ${this.state.root}.`,
+      );
     }
     const docs = this.units[unit]!;
     if (!/^\d+$/.test(n) || Number(n) < 1 || Number(n) > docs.length)
@@ -164,13 +272,14 @@ export class Run {
   }
 
   /**
-   * Which step the run is at: 'finders' until next starts the merge, 'merge' until submit-groups builds the findings,
-   * then 'done'. With no findings to merge, next builds them, and the run goes from 'finders' to 'done'. Each phase
+   * Which step the run is at: 'picking' until the doc picker has read every doc it found, 'finders' until next starts the
+   * merge, 'merge' until submit-groups builds the findings, then 'done'. With no findings to merge, next builds them, and the run goes from 'finders' to 'done'. Each phase
    * starts when the file that marks it is written, so this is the one place that knows which file that is.
    */
-  phase(): 'finders' | 'merge' | 'done' {
+  phase(): 'picking' | 'finders' | 'merge' | 'done' {
     if (exists(this.findingsFile)) return 'done';
-    return exists(this.#sourcesFile) ? 'merge' : 'finders';
+    if (exists(this.#sourcesFile)) return 'merge';
+    return exists(this.#unitsFile) ? 'finders' : 'picking';
   }
 
   /** Where submit keeps a finder's answer once it took it, so a later edit to the answer changes nothing. */
@@ -180,8 +289,14 @@ export class Run {
 
   /** Refuses once every finder is in, since the merge reads their answers from then on. */
   takingAnswers(): void {
-    if (this.phase() !== 'finders')
-      throw new Refused("Not taken: every finder is in, so the finders' answers can't change.");
+    const phase = this.phase();
+    if (phase === 'picking') {
+      throw new Refused(
+        `Not taken: the docs aren't picked yet, so no finder has a brief. Run \`${this.command('next')}\` to see ` +
+          'what the review is waiting on.',
+      );
+    }
+    if (phase !== 'finders') throw new Refused("Not taken: every finder is in, so the finders' answers can't change.");
   }
 
   /** Keep a finder's answer, its checked JSON text, while the finders' answers can still change. */
@@ -189,6 +304,11 @@ export class Run {
     this.takingAnswers();
     fs.mkdirSync(path.dirname(this.#accepted(finder)), { recursive: true });
     publish(this.#accepted(finder), text);
+  }
+
+  /** Whether any finder's answer is in yet. */
+  anyAnswered(): boolean {
+    return this.finders().some(([n]) => exists(this.#accepted(n)));
   }
 
   /** The finders whose answers aren't in, as finders() lists them. */
@@ -211,7 +331,7 @@ export class Run {
 
   /** Refuses until the merge has started. */
   merging(): void {
-    if (this.phase() === 'finders') {
+    if (this.phase() === 'picking' || this.phase() === 'finders') {
       throw new Refused(`The merge can't start yet: run \`${this.command('next')}\` to see whose answers aren't in.`);
     }
   }
@@ -224,7 +344,7 @@ export class Run {
 
   /** Each finder's number, its label, and the one-line prompt the orchestrator gives it. */
   finders(): [number, string, string][] {
-    const labels = [this.units[0]![0]!, ...this.units.slice(1).map((unit) => counted(unit.length, 'doc'))];
+    const labels = this.units.map((unit) => (unit.length === 1 ? unit[0]! : counted(unit.length, 'doc')));
     const named: [number, string][] = labels.map((label, n) => [n, `unit ${n}, ${label}`]);
     named.push([this.uncovered, 'the uncovered finder']);
     return named.map(([n, label]) => [

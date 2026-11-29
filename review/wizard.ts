@@ -9,15 +9,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { type Parser, parse, usageError, usageOf, type Values } from '../src/argparse.ts';
-import { instructions, region } from '../src/blocks.ts';
 import { runAsScript } from '../src/main.ts';
 import { exists } from '../src/paths.ts';
 import { dumps } from '../src/pyjson.ts';
 import { quote, repr } from '../src/pystr.ts';
 import { Stop } from '../src/stop.ts';
-import { units as tableUnits } from '../src/tables.ts';
 import { Change, commit, git, Refused } from './change.ts';
 import * as ciSummary from './ci_summary.ts';
+import { instructionFiles, markdownFiles, type Pointer, pointerErrors } from './docs.ts';
 import { type Cited, evidenceErrors } from './evidence.ts';
 import { type Finding, KINDS } from './finding.ts';
 import { GitHubError } from './github.ts';
@@ -25,8 +24,9 @@ import { aKind, kindText } from './kinds.ts';
 import { prompt } from './prompts.ts';
 import { findingsIn, Rejected } from './report.ts';
 import { counted, newRun, Run } from './run.ts';
-import { errors, findingsSchema, groupsSchema, type Schema } from './schema.ts';
+import { errors, findingsSchema, foundSchema, groupsSchema, type Schema } from './schema.ts';
 import { snapshot } from './snapshot.ts';
+import { config, packed } from './units.ts';
 
 function print(text: string, end = '\n'): void {
   process.stdout.write(text + end);
@@ -67,18 +67,27 @@ function headOf(args: Values): string {
   return head;
 }
 
-/** The repo's units: the instruction file, then the docs each pack's table points at. */
-function rulesOf(root: string): string[][] {
-  const file = instructions(root);
-  return [[path.relative(root, file)], ...tableUnits(root, region(root, file).block)];
+/** The repo's instruction files, which every review reads, or a refusal when it has none. */
+function instructionsOf(root: string, files: readonly string[]): string[] {
+  const found = instructionFiles(root, files);
+  if (!found.length) {
+    throw new Refused(
+      'Stop, and show the user this: the repo has no AGENTS.md or CLAUDE.md, so the review has no docs to check the ' +
+        'change against.',
+    );
+  }
+  return found;
 }
 
-/** The lines that list the rule files with uncommitted changes, before what to do next, or none when there are none. */
-function uncommittedLines(units: readonly string[][], before: string): string[] {
-  const edited = uncommitted(units.flat());
+/**
+ * The lines that list the Markdown files with uncommitted changes, before what to do next, or none when there are
+ * none. Any of them could be a doc the picker picks, so every one is listed.
+ */
+function uncommittedLines(files: readonly string[], before: string): string[] {
+  const edited = uncommitted(files);
   if (!edited.length) return [];
   return [
-    'These rule files have uncommitted changes, which the review reads as the rules at the head. Show the ' +
+    'These docs have uncommitted changes, which the review reads as the rules at the head. Show the ' +
       `user this list before you ${before}:`,
     ...edited.map((rule) => `  ${rule}`),
     '',
@@ -88,32 +97,144 @@ function uncommittedLines(units: readonly string[][], before: string): string[] 
 function init(args: Values): void {
   const head = headOf(args);
   const root = git('rev-parse', '--show-toplevel').trim();
-  const units = rulesOf(root);
+  const files = markdownFiles(root);
+  const instructions = instructionsOf(root, files);
+  const { steps } = config(root);
   const change = new Change(String(args.base), head);
   if (!change.paths().length) {
     const to = args.uncommitted ? 'the working files' : args.head;
     throw new Refused(`The change from ${args.base} to ${to} touches no files, so there is nothing to review.`);
   }
   const commits = git('rev-list', `${change.start}..${change.head}`).split(/\s+/).filter(Boolean).length;
-  const run = newRun({ base: change.base, head: change.head, root, command: String(args.command), units });
+  const run = newRun({
+    base: change.base,
+    head: change.head,
+    root,
+    command: String(args.command),
+    instructions,
+    pickerModel: steps.picker.model,
+    unitChars: steps.finders.unitChars,
+  });
   const lines = [
-    `Reviewing ${counted(commits, 'commit')} that change ${counted(change.paths().length, 'file')}, against ` +
-      `${counted(units.length, 'unit')}.`,
+    `Reviewing ${counted(commits, 'commit')} that change ${counted(change.paths().length, 'file')}.`,
     '',
     // A review of the working files reads their rules as the head's already, so only a --head review lists them.
-    ...(args.uncommitted ? [] : uncommittedLines(units, 'start the finders')),
+    ...(args.uncommitted ? [] : uncommittedLines(files, 'start the doc picker')),
+    `Start one subagent now, in the foreground, with the model ${run.state.pickerModel}, and give it exactly this ` +
+      `prompt: ${run.picker}`,
+    `When it has answered, run \`${run.command('next')}\`.`,
+  ];
+  print(lines.join('\n'));
+}
+
+/** What the orchestrator does to start the finders, once the picks are in. */
+function startFinders(run: Run): string {
+  return [
     `Start these ${run.finders().length} subagents now, in the foreground, all in one message, so they run at once ` +
       'and you wait for every answer. Give each exactly this prompt:',
     ...run.finders().map(([, label, line]) => `  ${label}: ${line}`),
     `When all of them have answered, run \`${run.command('next')}\`.`,
+  ].join('\n');
+}
+
+function pickerBrief(run: Run): void {
+  print(
+    prompt('picker-prompt.md', {
+      root: run.state.root,
+      read: run.command('read'),
+      found: run.command('found'),
+      answer: run.answer('found.json'),
+      schema: JSON.stringify(foundSchema(), null, 1),
+    }),
+    '',
+  );
+}
+
+// About 5,000 tokens a round trip: a few small docs at once, so the picker waits on fewer, and a long doc alone.
+const BATCH_CHARS = 20_000;
+
+/** Serve the doc picker the next docs it hasn't answered for: the instruction files, then each doc found, in order. */
+function read(args: Values): void {
+  const run = new Run(String(args.run));
+  const batch = run.serveNext(BATCH_CHARS);
+  const docs = run.found();
+  const served = batch.map((n) => {
+    const doc = docs[n]!.path;
+    const text = fs.readFileSync(path.join(run.state.root, doc), 'utf8');
+    return `Doc ${n + 1} of ${docs.length} found so far: ${doc}\n\n${text}`;
+  });
+  const them = batch.length === 1 ? 'it' : 'each of them';
+  print(
+    `${served.join('\n\n')}\n` +
+      `When you have read ${them}, write the docs ${them === 'it' ? 'it points' : 'each points'} to as JSON to ` +
+      `\`${run.answer('found.json')}\`, with your tool for writing files, then run \`${run.command('found')}\`.`,
+  );
+}
+
+/** What's wrong with an answer's entries: one for each served doc, and none for a doc that wasn't served. */
+function coverageErrors(entries: readonly { doc: string }[], served: readonly string[]): string[] {
+  const named = entries.map((entry) => entry.doc);
+  return [
+    ...served
+      .filter((doc) => !named.includes(doc))
+      .map((doc) => `${doc} was served, but your answer has no entry for it`),
+    ...named
+      .filter((doc) => !served.includes(doc))
+      .map((doc) => `${doc} was not served, so your answer cant have an entry for it`),
   ];
-  print(lines.join('\n'));
+}
+
+/** Take the doc picker's answers for the docs read served, and build the units once no doc found is unread. */
+function found(args: Values): void {
+  const run = new Run(String(args.run));
+  const command = run.command('found');
+  run.picking();
+  const waiting = run.awaiting();
+  if (!waiting.length) {
+    throw new Refused(`Not taken: no doc is served yet. Run \`${run.command('read')}\` to get one.`);
+  }
+  const text = answer('answer', run.answer('found.json'), command, foundSchema(), 'hand it in');
+  const entries: { doc: string; docs: Pointer[] }[] = JSON.parse(text).answers;
+  const { root, instructions, unitChars } = run.state;
+  const before = run.found();
+  const served = waiting.map((n) => before[n]!.path);
+  const files = markdownFiles(root);
+  const wrong = [
+    ...coverageErrors(entries, served),
+    ...entries
+      .filter((entry) => served.includes(entry.doc))
+      .flatMap((entry) => pointerErrors(entry.docs, entry.doc, root, files, instructions)),
+  ];
+  if (wrong.length) {
+    throw new Refused(
+      `Not taken: some of your answer isn't right:\n${wrong.map((line) => `  ${line}\n`).join('')}` +
+        `Fix it, then hand it in again with \`${command}\`.`,
+    );
+  }
+  const answers = waiting.map((n): [number, string] => {
+    const entry = entries.find((one) => one.doc === before[n]!.path)!;
+    return [n, JSON.stringify({ docs: entry.docs })];
+  });
+  run.acceptFound(answers, (docs) => packed(docs, root, unitChars));
+  const docs = run.found();
+  if (run.phase() !== 'picking') {
+    print(
+      `Every doc found has been read: ${counted(docs.length, 'doc')}. Tell whoever started you that the docs are ` +
+        'picked, and stop.',
+    );
+    return;
+  }
+  print(`${counted(docs.length - before.length, 'new doc')}. Run \`${run.command('read')}\` for the next docs.`);
 }
 
 function brief(args: Values): void {
   const run = new Run(String(args.run));
   if (args.finder === 'merge') {
     mergeBrief(run);
+    return;
+  }
+  if (args.finder === 'picker') {
+    pickerBrief(run);
     return;
   }
   const finder = run.finder(String(args.finder));
@@ -136,6 +257,7 @@ function brief(args: Values): void {
   }
   print(
     prompt(name, {
+      root: run.state.root,
       diff: `what \`${cmd} diff <path>\` prints, one path at a time, for the paths \`${cmd} files\` lists`,
       log: `what \`${cmd} log\` prints`,
       docs: docs.replace(/\n+$/, ''),
@@ -200,9 +322,9 @@ function log(args: Values): void {
  * answer can't be in the command itself: Claude Code refuses a command with a brace before a quote, which every JSON
  * object starts with.
  */
-function answer(noun: string, file: string, submit: string, shape: Schema): string {
+function answer(noun: string, file: string, submit: string, shape: Schema, verb = 'submit'): string {
   const it = noun === 'groups' ? 'them' : 'it';
-  const again = `then submit ${it} again with \`${submit}\``;
+  const again = `then ${verb} ${it} again with \`${submit}\``;
   if (!exists(file)) {
     throw new Refused(
       `Not taken: there is no ${noun} at ${file}. Write ${it} there as JSON, with your tool for writing ` +
@@ -291,6 +413,18 @@ function nextStep(args: Values): void {
     printDone(run);
     return;
   }
+  if (phase === 'picking') {
+    print(
+      "Waiting on the doc picker, which hasn't read every doc it found yet. If it stopped before the end, start it " +
+        `again in the foreground, with the model ${run.state.pickerModel} and the same prompt: ${run.picker} When it ` +
+        `has answered, run \`${run.command('next')}\` again.`,
+    );
+    return;
+  }
+  if (!run.anyAnswered()) {
+    print(`The docs are picked, in ${counted(run.units.length, 'unit')}.\n${startFinders(run)}`);
+    return;
+  }
   if (phase === 'merge') {
     print(
       "Waiting on the merge, whose groups aren't in yet. If it stopped without its groups going in, start it " +
@@ -347,14 +481,24 @@ async function fromPr(args: Values): Promise<void> {
   }
   checkedOut(report.head, 'from-pr');
   const root = git('rev-parse', '--show-toplevel').trim();
-  const units = rulesOf(root);
-  const run = newRun({ base: report.base, head: report.head, root, command: String(args.command), units });
+  // A loaded run starts done, so it never picks docs, and the settings it keeps are only for its state's shape.
+  const files = markdownFiles(root);
+  const { steps } = config(root);
+  const run = newRun({
+    base: report.base,
+    head: report.head,
+    root,
+    command: String(args.command),
+    instructions: instructionsOf(root, files),
+    pickerModel: steps.picker.model,
+    unitChars: steps.finders.unitChars,
+  });
   run.finish(report.findings);
   print(
     [
       `Loaded ${counted(report.findings.length, 'finding')} from CI's review of ${report.head.slice(0, 7)}, in ` +
         `${run.findingsFile}.`,
-      ...uncommittedLines(units, 'go through the findings'),
+      ...uncommittedLines(files, 'go through the findings'),
       `To go through them one at a time, run \`${run.command('finding', '1')}\`, then the same with 2, and so on.`,
       'Here they are:',
       JSON.stringify(report.findings, null, 1),
@@ -453,7 +597,7 @@ const PARSER: Parser = {
     },
     brief: {
       help: "print one finder's prompt",
-      positionals: [{ dest: 'finder', help: "the finder's number, as init lists them, or merge" }],
+      positionals: [{ dest: 'finder', help: "the finder's number, as next lists them, or picker or merge" }],
     },
     doc: {
       help: "print one of a unit's docs",
@@ -478,6 +622,8 @@ const PARSER: Parser = {
       help: 'check the answer its brief named and take it',
       positionals: [{ dest: 'finder', help: "the finder's number" }],
     },
+    read: { help: 'serve the doc picker the next doc to read' },
+    found: { help: "check the doc picker's answer for the doc read served, and take it" },
     next: { help: 'print what to do now' },
     sources: { help: "print the finders' findings, numbered for the merge" },
     'from-pr': {
@@ -520,6 +666,8 @@ const STEPS: Readonly<Record<string, (args: Values) => void | Promise<void>>> = 
   next: nextStep,
   sources: sourcesStep,
   'from-pr': fromPr,
+  read,
+  found,
   finding: findingStep,
   'submit-groups': submitGroups,
 };

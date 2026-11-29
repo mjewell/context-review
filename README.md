@@ -1,6 +1,6 @@
 # context-review
 
-Reviews each PR against the context a repo gives its agents: its `AGENTS.md` or `CLAUDE.md`, and the docs its [context packs](https://github.com/mjewell/context-packs) point at. For now it needs the repo to use context packs. It reports where the change goes against a written rule, whether that rule's doc was routed to the work, and choices the change makes that no rule covers.
+Reviews each PR against the context a repo gives its agents: every `AGENTS.md` and `CLAUDE.md` in it, and each doc that text in one of them points to, such as a path, a link, or a row of a [context packs](https://github.com/mjewell/context-packs) table. An agent, the doc picker, follows those pointers, and quotes the text that led to each doc. It reports where the change goes against a written rule, whether that rule's doc was routed to the work, and choices the change makes that no rule covers.
 
 It moved here from context-packs, where it was `context-packs review` and the `pack-findings` and `pack-review` skills.
 
@@ -10,6 +10,22 @@ Install them with `npx skills add mjewell/context-review -g`.
 
 - **`context-findings`** checks a PR or branch against the repo's context. In Claude Code, run `/context-findings my-branch` to see the findings.
 - **`context-review`** goes through those findings with you. You decide whether the change or the rule needs fixing. It runs `context-findings` itself, so `/context-review 42` for a PR, or `/context-review my-branch`, does both. Each rule you want recorded goes to the `pack-rule` skill, which comes with context-packs.
+
+## Settings
+
+Set them in `context-review.json` in the repo's root, grouped by the step of the review each one changes. A local review and CI read the same file. These are the defaults:
+
+```json
+{
+  "steps": {
+    "picker": { "model": "sonnet" },
+    "finders": { "unitChars": 30000 }
+  }
+}
+```
+
+- `steps.picker.model` is the model the doc picker runs on: `haiku`, `sonnet` or `opus`. In tests on two repos, Haiku also picked docs in folders the instruction file named only to describe the layout, which cost the finders more than it saved.
+- `steps.finders.unitChars` is the most characters of docs one finder reads, about 7,500 tokens by default. A larger number means fewer finders, which costs less. A smaller one means more finders, each with less to read.
 
 ## Reviewing PRs in CI
 
