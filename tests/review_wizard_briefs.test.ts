@@ -181,8 +181,9 @@ describe('commands run through a shell', () => {
       const answers = [...served.matchAll(/^Doc \d+ of \d+ found so far: (.+)$/gm)].map(([, doc]) => ({
         doc,
         docs: doc === 'AGENTS.md' ? [{ path: 'docs/testing.md', quote: 'testing' }] : [],
+        skipped: [],
       }));
-      fs.writeFileSync(foundFile, JSON.stringify({ answers }));
+      fs.writeFileSync(foundFile, JSON.stringify({ answers, searched: [] }));
       const taken = await bash(handIn);
       exits(taken, 0);
       done = taken.stdout.startsWith('Every doc found has been read');

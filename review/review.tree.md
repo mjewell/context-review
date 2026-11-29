@@ -35,10 +35,20 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
 - Finder agents check the diff, one [[unit]] of [[doc|docs]] each, and a [[merge]] turns their answers into one list {#finders}
   - A unit is the [[doc|docs]] one [[finders|finder]] checks: a run of the instruction files then the docs the [[picker|doc picker]] found, up to `steps.finders.unitChars` characters. Each file is in exactly one unit {#unit}
     - A script finds the [[instruction-file|instruction files]], root and nested. The wizard serves the doc picker, an agent, a few docs at a time, from them on {#picker}
+      - The picker reads the change first, through the [[wizard|wizard's]] `files`, `log` and `diff`
       - The picker answers for each doc it's served, and `found` checks the answer
-        - For each doc it's served, the picker names the docs a coding agent would read because that doc points there, each with the line that does. Each new one joins the queue, and the wizard serves it once
-        - `found` checks that each is a Markdown file git would commit, quoted from a line of the doc served. Nothing checks what it left out
+        - For each doc it's served, the picker names the docs a coding agent would read because that doc points there, each with the line that does. Each one it follows joins the queue, and the wizard serves it once
+        - `found` checks that each is a Markdown file git would commit, quoted from a line of the doc served, and that each [[skipped-pointers|skipped pointer]] and searched doc has a reason
         - A doc longer than a page, see [[pages]], is served alone, and `found` takes its answer once every page was printed
+      - It follows a pointer only when its doc could govern the change, judged from the pointer's text, and follows it when it can't tell {#skipped-pointers}
+        - It skips the rest, each with a reason, and `next` prints them. Nothing checks that a skip was right
+        - Why: on context-packs#126, the [[unit|units]] for release docs and user guides cost 120,000 of 515,000 tokens and found nothing
+        - Why: at a million tokens of docs, one picker can't hold them all, and every review would pay for them
+        - It misses a doc reached only through a skipped one, and a [[rules|rule]] behind a misleading pointer
+        - Rejected: a saved map of each doc's pointers and summary, filtered per change. A cold run still reads every doc, and a summary drops [[rules]]
+        - Rejected: one agent summarizing the diff for another that picks, which still can't find docs without reading them
+      - It also searches, such as for the paths and names the change touches, and queues each doc it finds that might apply
+        - Why: a pointer can describe its doc too broadly, and some docs have no pointer
       - Two pickers could share the queue once one proves too slow
         - `read` would wait while the other holds docs, since its answers can add more
         - Why: the largest docs set we review, about 140,000 characters, would take about 7 turns, under a minute
@@ -46,8 +56,9 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
       - It runs on Sonnet unless `steps.picker.model` says otherwise. Haiku also picked skills from a folder named only for the layout
     - An inlined [[pack]] has its pack rules, the [[rules]] in its `pack.md`, written into the instruction file's block, the part a sync writes. A nested pack that isn't inlined gets an index instead, a [[doc]] the picker finds like any other {#inlined}
     - `steps.finders.unitChars`, in `context-review.json`, trades cost for accuracy: a large one gives one finder, and small ones give many. A [[doc]] bigger than it gets a unit of its own, since a finder reads each doc whole
+      - It's 60,000 characters by default, since a [[finders|finder]] used about 55,000 tokens before it read a doc, so the number of finders sets most of a review's cost
     - Why: splitting by [[pack]] tied a unit's size to how a repo laid out its packs, and left [[doc|docs]] outside the tables unchecked
-  - The uncovered finder has no [[unit]]: it reads the whole diff for [[uncovered-choice|choices no rule covers]], and searches every unit's [[doc|docs]] for a [[rules|rule]] settling each {#uncovered-finder}
+  - The uncovered finder has no [[unit]]: it reads the whole diff for [[uncovered-choice|choices no rule covers]], and searches every unit's [[doc|docs]], and those of [[skipped-pointers|skipped pointers]], for a [[rules|rule]] settling each {#uncovered-finder}
     - It runs alongside the [[unit|units']] [[finders]], so the [[merge]] doesn't have to read the diff for it afterwards
   - A [[finders|finder]] gets its [[doc|docs]]' names, not their text {#doc-names}
     - Why: with every [[doc]]'s text in the prompt, 5 of 5 runs read no doc and found nothing. They treated having the text as having checked it

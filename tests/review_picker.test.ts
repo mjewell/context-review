@@ -34,11 +34,20 @@ class PickerCase extends GitCase {
     return this.wizard('--run', this.runDir, ...args);
   }
 
-  /** The docs each served doc points to, by its path, written where the brief says, then handed in with found. */
-  found(answers: Readonly<Record<string, readonly unknown[]>>): Promise<Result> {
+  /**
+   * The docs each served doc points to, by its path, written where the brief says, then handed in with found. The
+   * pointers it didn't follow are by the served doc's path too, and the docs it found by searching are the answer's.
+   */
+  found(
+    answers: Readonly<Record<string, readonly unknown[]>>,
+    {
+      skipped = {},
+      searched = [],
+    }: { skipped?: Readonly<Record<string, readonly unknown[]>>; searched?: unknown[] } = {},
+  ): Promise<Result> {
     const folder = path.join(this.env.TMPDIR!, 'context-review-answers', path.basename(this.runDir));
-    const entries = Object.entries(answers).map(([doc, docs]) => ({ doc, docs }));
-    fs.writeFileSync(path.join(folder, 'found.json'), JSON.stringify({ answers: entries }));
+    const entries = Object.entries(answers).map(([doc, docs]) => ({ doc, docs, skipped: skipped[doc] ?? [] }));
+    fs.writeFileSync(path.join(folder, 'found.json'), JSON.stringify({ answers: entries, searched }));
     return this.step('found');
   }
 
@@ -89,6 +98,15 @@ describe('the doc picker', () => {
     includes(brief, `review --run ${c.runDir} read`);
     includes(brief, `review --run ${c.runDir} found`);
     includes(brief, path.join('context-review-answers', path.basename(c.runDir), 'found.json'));
+  });
+
+  test('the brief names the commands that read the change', async (t) => {
+    const c = await PickerCase.make(t);
+    await c.start();
+    const brief = (await c.step('brief', 'picker')).stdout;
+    includes(brief, `review --run ${c.runDir} files`);
+    includes(brief, `review --run ${c.runDir} diff <path>`);
+    includes(brief, `review --run ${c.runDir} log`);
   });
 
   test('read serves the instruction files first, then each doc found, in the order they were found', async (t) => {
@@ -250,5 +268,106 @@ describe('the doc picker', () => {
     await c.start();
     includes((await c.step('next')).stdout, "Waiting on the doc picker, which hasn't read every doc it found yet.");
     assert.equal((await c.step('brief', '0')).status, 1);
+  });
+});
+
+const BOTH = '# Repo\n\nRead `docs/a.md` and `docs/b.md`.\n';
+const SKIP_A = { path: 'docs/a.md', quote: 'Read `docs/a.md`', reason: 'Covers releases, and the change has none.' };
+const SKIP_B = { path: 'docs/b.md', quote: 'and `docs/b.md`', reason: 'Covers the UI, and the change has none.' };
+
+describe('what the picker leaves out', () => {
+  test('found doesnt serve the doc of a pointer the picker didnt follow', async (t) => {
+    const c = await PickerCase.make(t);
+    await c.start();
+    await c.step('read');
+    const result = await c.found({ 'AGENTS.md': [] }, { skipped: { 'AGENTS.md': [SKIP_A] } });
+    assert.equal(result.status, 0, result.stderr);
+    includes(result.stdout, 'Every doc found has been read: 1 doc.');
+  });
+
+  test('found refuses a pointer it didnt follow that has no reason, or breaks the pointer checks', async (t) => {
+    const c = await PickerCase.make(t);
+    await c.start();
+    await c.step('read');
+    const result = await c.found(
+      { 'AGENTS.md': [] },
+      {
+        skipped: {
+          'AGENTS.md': [
+            { ...SKIP_A, reason: ' ' },
+            { ...SKIP_A, path: 'docs/b.md', quote: 'See b.' },
+          ],
+        },
+      },
+    );
+    assert.equal(result.status, 1);
+    includes(result.stderr, 'docs/a.md: give the reason you didnt follow this pointer');
+    includes(result.stderr, 'docs/b.md: AGENTS.md has no line with "See b."');
+  });
+
+  test('read serves a doc the picker found by searching', async (t) => {
+    const c = await PickerCase.make(t);
+    await c.start();
+    await c.step('read');
+    await c.found({ 'AGENTS.md': [A] }, { searched: [{ path: 'docs/b.md', reason: 'Names src/app.py.' }] });
+    const read = (await c.step('read')).stdout;
+    includes(read, 'Doc 2 of 3 found so far: docs/a.md');
+    includes(read, 'Doc 3 of 3 found so far: docs/b.md');
+  });
+
+  test('found refuses a doc found by searching that isnt a doc it can serve, or has no reason', async (t) => {
+    const c = await PickerCase.make(t);
+    await c.start();
+    await c.step('read');
+    const result = await c.found(
+      { 'AGENTS.md': [A] },
+      {
+        searched: [
+          { path: 'src/app.py', reason: 'Changed.' },
+          { path: 'AGENTS.md', reason: 'The rules.' },
+          { path: 'docs/b.md', reason: '' },
+        ],
+      },
+    );
+    assert.equal(result.status, 1);
+    includes(result.stderr, 'src/app.py is not a Markdown file git would commit');
+    includes(result.stderr, 'AGENTS.md is an instruction file, which the review reads already');
+    includes(result.stderr, 'docs/b.md: give the reason this doc might apply');
+  });
+
+  test('next lists each pointer the picker didnt follow, with its reason, unless it read that doc anyway', async (t) => {
+    const c = await PickerCase.make(t);
+    await c.start({ 'AGENTS.md': BOTH });
+    await c.step('read');
+    await c.found(
+      { 'AGENTS.md': [] },
+      { skipped: { 'AGENTS.md': [SKIP_A, SKIP_B] }, searched: [{ path: 'docs/b.md', reason: 'Names src/app.py.' }] },
+    );
+    await c.step('read');
+    await c.found({ 'docs/b.md': [] });
+    const next = (await c.step('next')).stdout;
+    includes(
+      next,
+      "The picker didn't follow 1 pointer, so no finder checks its doc:\n" +
+        '  docs/a.md, from AGENTS.md: Covers releases, and the change has none.\n',
+    );
+    assert.doesNotMatch(next, /docs\/b\.md, from/);
+  });
+
+  test('next says nothing of pointers when the picker followed every one', async (t) => {
+    const c = await PickerCase.make(t);
+    await c.start();
+    await c.pickAll({ 'AGENTS.md': [A] });
+    assert.doesNotMatch((await c.step('next')).stdout, /didn't follow/);
+  });
+
+  test('the uncovered finder searches the docs of pointers the picker didnt follow too', async (t) => {
+    const c = await PickerCase.make(t);
+    await c.start();
+    await c.step('read');
+    await c.found({ 'AGENTS.md': [] }, { skipped: { 'AGENTS.md': [SKIP_A] } });
+    await c.step('next');
+    const brief = (await c.step('brief', '1')).stdout;
+    includes(brief, '- `AGENTS.md`\n- `docs/a.md`\n');
   });
 });

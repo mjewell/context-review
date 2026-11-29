@@ -45,6 +45,17 @@ describe('units', () => {
     assert.deepEqual(labels(result), ['unit 0, 3 docs', 'the uncovered finder']);
   });
 
+  test('the default budget holds 60,000 characters of docs', async (t) => {
+    const c = await UnitsCase.make(t);
+    const result = await c.init({
+      'AGENTS.md': 'Read `docs/a.md`, `docs/b.md` and `docs/c.md`.\n',
+      'docs/a.md': `${'a'.repeat(25_000)}\n`,
+      'docs/b.md': `${'b'.repeat(25_000)}\n`,
+      'docs/c.md': `${'c'.repeat(15_000)}\n`,
+    });
+    assert.deepEqual(labels(result), ['unit 0, 3 docs', 'unit 1, docs/c.md', 'the uncovered finder']);
+  });
+
   test('starts a new unit when the next doc would go over unitChars', async (t) => {
     const c = await UnitsCase.make(t);
     const result = await c.init({

@@ -93,10 +93,16 @@ The folder beside a run folder, in `context-review-answers`, where agents write 
 The prompt the wizard gives one finder, or the merging agent: the skill's prompt for it, with the commands it reads through and where its answer goes.
 
 **Doc picker**:
-The agent that chooses which docs a review reads beyond the instruction files. The wizard serves it a few docs at a time, starting with the instruction files, and for each it answers which docs a coding agent would read because that doc points there, until every doc found is read.
+The agent that chooses which docs a review reads beyond the instruction files. It reads the change first. The wizard serves it a few docs at a time, starting with the instruction files. For each, it answers which docs a coding agent would read because that doc points there, and which of those pointers it follows, until every doc found is read. It also names searched docs.
 
 **Pointer**:
 A doc the doc picker names in its answer for a doc it was served, with the text in that doc that points there, copied from one line.
+
+**Skipped pointer**:
+A pointer the doc picker didn't follow, with the reason its doc can't govern the change. No finder reads its doc, and `next` prints each one. The uncovered finder still searches it.
+
+**Searched doc**:
+A doc the doc picker found by a search of its own rather than through a pointer, with the reason it might apply. It joins the queue like a pointer's doc.
 
 **Served doc**:
 A doc the wizard printed through `doc`. A unit's answer is taken only once every doc in the unit was served.
