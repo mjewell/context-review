@@ -9,7 +9,9 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
 - Each finding is a [[deviation]] from a [[rules|rule]], a [[conflict]] between two rules, or [[uncovered-choice|a choice no rule covers]]. It names its spots: the lines where it applies {#findings}
   - Deviation: the change goes against a written [[rules|rule]] {#deviation}
     - The change may be wrong, or the [[rules|rule]] may lack an exception or be out of date. The diff can't tell which, so the author decides
-    - It says whether the [[rules|rule]]'s [[doc]] was routed, meaning its [[doc|when]] matches the work, since an unrouted rule may need its `when` fixed {#routed}
+    - Routed: an agent doing the work would have read the [[rules|rule]]. [[context-review]] works it out when the author reaches the [[deviation]], since an unrouted rule may need the pointer to its [[doc]] fixed {#routed}
+      - Why: it matters only to how the author fixes the [[deviation]], which is decided locally, where finding what points to a [[doc]] is mostly a search for its path
+      - Rejected: having each [[finders|finder]] judge it from every chain of pointers back to an [[instruction-file|instruction file]]. Briefs grew long when [[doc|docs]] point to each other, to set one flag
     - It gives any signs the [[deviation]] is deliberate
     - A [[findings|spot]] deviates when a careful reader would agree it breaks the [[rules|rule]]. A spot that could only be made better still follows it
       - Why: a [[rules|rule]] that calls for judgment, such as one on how text is written, can always be applied more strictly, and each run then found a new problem in the same lines
@@ -27,7 +29,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     - Only the strongest few are reported
       - Why: a missed choice turns up in a later review, while each weak candidate costs the author a turn
   - One choice is one [[findings|finding]], however many [[rules]] it breaks {#one-finding}
-    - The [[findings|finding]] quotes each [[rules|rule]], and says whether each one's [[doc]] was [[routed]]
+    - The [[findings|finding]] quotes each [[rules|rule]]
     - Why: kept apart, one import that two [[doc|docs]] forbid opened two [[review-threads|threads]] on the same line, and the second read as a new issue
   - Only the instruction files and the docs the [[picker|doc picker]] finds count. Bugs, and whether the change does what it set out to do, are for other kinds of code review
 - Finder agents check the diff, one [[unit]] of [[doc|docs]] each, and a [[merge]] turns their answers into one list {#finders}
@@ -191,7 +193,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     - The agent's only tool returns its structured answer. With no tools at all, it answers in text, which fails the step
   - A new [[findings|finding]] opens a [[review-threads|thread]] on its [[anchor]]. A finding with no line in the diff appears in the [[ci-review|summary]] only {#new-thread}
     - The [[review-threads|thread]] opens with the [[findings|finding]] written for people: its headline, the [[rules]] it quotes, its other [[findings|spots]], signs it's deliberate, and the take: what the review would do about it, for the author to accept or overrule
-    - It marks any [[rules|rule]] whose [[doc]] wasn't [[routed]], and for an [[uncovered-choice|uncovered choice]], says how the code makes it now
+    - For an [[uncovered-choice|uncovered choice]], it says how the code makes it now
     - The [[review-threads|thread]] holds no JSON, since the next run's [[pairing]] agent reads the same text
   - A [[pairing|paired]] [[findings|finding]] gets a reply only with [[commentary]], or when its [[review-threads|thread]] was resolved, so running the review again stays quiet
     - A resolved [[review-threads|thread]] hears that its [[findings|finding]] is still there once, and not again while that reply is the thread's last comment
@@ -284,7 +286,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     - [[context-review]] stays in chat, and posts to the PR only when the author asks
   - A [[deviation]] is fixed in the code or in the [[rules|rule]]. A [[conflict]] needs a winner. An [[uncovered-choice|uncovered choice]] is written down or left
   - pack-rule writes one [[rules|rule]] for each [[findings|finding]] the author wants recorded, and waits for the wording to be approved
-    - It gets the [[findings|finding's]] kind, whether its [[doc]] was [[routed]], its [[rules]] and [[findings|spots]], any signs it's deliberate, and the author's answer
+    - It gets the [[findings|finding's]] kind, whether its [[rules|rule]] was [[routed]], its [[rules]] and [[findings|spots]], any signs it's deliberate, and the author's answer
   - The [[findings]] are stale when the PR's head or base branch has moved. `from-pr` then stops, and goes on only with `--stale` once the author picks to {#stale-summary}
     - Why: the base commit moves whenever something merges into the base branch, while the diff from the merge base stays the same
     - A force push to the base branch can change the diff without either moving, and goes unnoticed

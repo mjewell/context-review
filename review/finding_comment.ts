@@ -13,9 +13,6 @@ import * as github from './github.ts';
 const MENTION = /@(?=[A-Za-z0-9])/g;
 const JOINER = '⁠';
 
-// Said after a rule's file only when its doc wasn't routed, since routed is the usual case.
-const UNROUTED = ", whose `when` didn't match this change";
-
 /**
  * The agent's text as Markdown that can't notify anyone or hide text: each @ that could start a mention has a word
  * joiner after it, and each < is escaped, so no HTML comment or tag can form.
@@ -44,11 +41,7 @@ function listed(title: string, items: readonly string[]): string {
 export function body(finding: Finding, head: string, anchor: { readonly path: string; readonly line: number }): string {
   // The kind is set in code like the commit, so both read as tags at the start of the comment.
   const parts = [`\`${finding.kind}\` \`${head.slice(0, 7)}\` **${escaped(finding.headline)}**`];
-  parts.push(
-    ...finding.rules.map(
-      (rule) => `From \`${escaped(rule.file)}\`${rule.routed ? '' : UNROUTED}:\n\n${quoted(rule.quote)}`,
-    ),
-  );
+  parts.push(...finding.rules.map((rule) => `From \`${escaped(rule.file)}\`:\n\n${quoted(rule.quote)}`));
   // The thread's own line shows one spot. The anchor can be a spot that follows the rule, when the diff shows no
   // deviating one, so every deviating spot but the anchor is named.
   const others = finding.spots.filter(

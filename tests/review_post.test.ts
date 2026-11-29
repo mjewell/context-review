@@ -102,7 +102,7 @@ describe('a new finding', () => {
 
   test('opens it with the finding written for people and for later runs to pair', async (t) => {
     const c = await PostCase.make(t);
-    const found = { ...F1, rules: [{ file: 'AGENTS.md', quote: 'Game numbers live in content.', routed: true }] };
+    const found = { ...F1, rules: [{ file: 'AGENTS.md', quote: 'Game numbers live in content.' }] };
 
     await c.post([found], [{ path: 'src/sim.ts', line: 42 }]);
 
@@ -114,19 +114,18 @@ describe('a new finding', () => {
     );
   });
 
-  test('says when a rules doc wasnt routed to the change', async (t) => {
+  test('quotes each rule after its file', async (t) => {
     const c = await PostCase.make(t);
     const body = await c.opening({
       rules: [
-        { file: 'AGENTS.md', quote: 'Keep it short.', routed: true },
-        { file: 'docs/sim.md', quote: 'Game numbers live in content.', routed: false },
+        { file: 'AGENTS.md', quote: 'Keep it short.' },
+        { file: 'docs/sim.md', quote: 'Game numbers live in content.' },
       ],
     });
 
     includes(
       body,
-      'From `AGENTS.md`:\n\n> Keep it short.\n\n' +
-        "From `docs/sim.md`, whose `when` didn't match this change:\n\n> Game numbers live in content.\n\n",
+      'From `AGENTS.md`:\n\n> Keep it short.\n\n' + 'From `docs/sim.md`:\n\n> Game numbers live in content.\n\n',
     );
   });
 

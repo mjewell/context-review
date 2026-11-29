@@ -98,9 +98,6 @@ The agent that chooses which docs a review reads beyond the instruction files. T
 **Pointer**:
 A doc the doc picker names in its answer for a doc it was served, with the text in that doc that points there, copied from one line.
 
-**Reason**:
-Why the review reads a doc: the paths an instruction file applies to, or a pointer to it. A doc gets a reason for each pointer to it.
-
 **Served doc**:
 A doc the wizard printed through `doc`. A unit's answer is taken only once every doc in the unit was served.
 
@@ -117,7 +114,7 @@ A finding where two rules point opposite ways at the same spot.
 A finding where the change makes a kind of decision that will come up again, another way would be reasonable, and no rule covers it.
 
 **Routed**:
-Said of a doc whose `when` matches the work in the diff.
+Said of a rule an agent doing the work would have read: one in an instruction file whose folder holds the paths the work changes, or in a doc that pointers lead to from one, each fitting the work. `context-review` works it out for each deviation as it goes through them.
 
 **Summary**:
 The one comment a CI review keeps on a PR, counting the findings and carrying every finding for context-review.

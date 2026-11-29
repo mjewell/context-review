@@ -159,7 +159,7 @@ function read(args: Values): void {
   const batch = run.serveNext(BATCH_CHARS);
   const docs = run.found();
   const served = batch.map((n) => {
-    const doc = docs[n]!.path;
+    const doc = docs[n]!;
     const text = fs.readFileSync(path.join(run.state.root, doc), 'utf8');
     return `Doc ${n + 1} of ${docs.length} found so far: ${doc}\n\n${text}`;
   });
@@ -197,7 +197,7 @@ function found(args: Values): void {
   const entries: { doc: string; docs: Pointer[] }[] = JSON.parse(text).answers;
   const { root, instructions, unitChars } = run.state;
   const before = run.found();
-  const served = waiting.map((n) => before[n]!.path);
+  const served = waiting.map((n) => before[n]!);
   const files = markdownFiles(root);
   const wrong = [
     ...coverageErrors(entries, served),
@@ -212,7 +212,7 @@ function found(args: Values): void {
     );
   }
   const answers = waiting.map((n): [number, string] => {
-    const entry = entries.find((one) => one.doc === before[n]!.path)!;
+    const entry = entries.find((one) => one.doc === before[n])!;
     return [n, JSON.stringify({ docs: entry.docs })];
   });
   run.acceptFound(answers, (docs) => packed(docs, root, unitChars));

@@ -11,11 +11,10 @@ export type Kind = 'deviation' | 'conflict' | 'uncovered choice';
 // that takes an s for more than one.
 export const KINDS = findingsSchema().properties!.findings!.items!.properties!.kind!.enum as readonly Kind[];
 
-/** A rule a finding quotes: its file from the repo root, its text, and whether its doc reached the work. */
+/** A rule a finding quotes: its file from the repo root, and its text. */
 export interface Rule {
   readonly file: string;
   readonly quote: string;
-  readonly routed: boolean;
 }
 
 /** A line at the head where a finding applies, and whether the code there follows the rule. */
