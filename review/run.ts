@@ -235,49 +235,48 @@ export class Run {
   }
 
   /**
-   * The folder that marks which of a unit's docs doc printed, one empty file for each, so finders running at once
-   * never write the same file.
+   * Mark a page of a doc as printed for one reader: the doc picker, or a unit's finder. Each mark is an empty file in
+   * the reader's own folder, named for the doc's number in its list and the page, so readers running at once never write
+   * the same file, and submit and found can check that every page was read.
    */
-  #served(unit: number): string {
-    return path.join(this.folder, 'served', `unit-${unit}`);
+  #markPrinted(reader: string, n: number, page: number): void {
+    const folder = path.join(this.folder, 'printed', reader);
+    fs.mkdirSync(folder, { recursive: true });
+    publish(path.join(folder, `${n}.${page}`), '');
   }
 
-  /**
-   * One page of a unit's doc, by its path, once that page is marked served. Marking it here is what lets submit check
-   * that every page of every doc was read, so no step prints a doc without it.
-   */
-  serve(unit: number, docPath: string, page: number): string {
-    const n = this.units[unit]!.indexOf(docPath) + 1;
-    if (!n) throw new Refused(`${docPath} isnt one of finder ${unit}'s docs: run each doc command its brief lists.`);
-    const text = paged(docPath, fs.readFileSync(path.join(this.state.root, docPath), 'utf8'), page);
-    fs.mkdirSync(this.#served(unit), { recursive: true });
-    publish(path.join(this.#served(unit), `${n}.${page}`), '');
-    return text;
-  }
-
-  /** The pages of the unit's docs that doc hasn't printed yet, each doc by its number in the unit's brief, from 1. */
-  unread(unit: number): { n: number; path: string; page: number }[] {
-    return this.units[unit]!.flatMap((docPath, i) =>
-      this.#pages(docPath)
-        .map((page) => ({ n: i + 1, path: docPath, page }))
-        .filter(({ n, page }) => !exists(path.join(this.#served(unit), `${n}.${page}`))),
+  /** The pages of a doc, by its number in the reader's list, that weren't printed for that reader yet. */
+  #unprinted(reader: string, n: number, docPath: string): number[] {
+    const pages = count(fs.readFileSync(path.join(this.state.root, docPath), 'utf8'));
+    return Array.from({ length: pages }, (_, i) => i + 1).filter(
+      (page) => !exists(path.join(this.folder, 'printed', reader, `${n}.${page}`)),
     );
   }
 
-  /** Each page of the doc at the head, by its number from 1. */
-  #pages(docPath: string): number[] {
-    const pages = count(fs.readFileSync(path.join(this.state.root, docPath), 'utf8'));
-    return Array.from({ length: pages }, (_, i) => i + 1);
+  /** One page of a unit's doc, by its path, once that page is marked printed, so no step prints a doc without it. */
+  serve(unit: number, docPath: string, page: number): string {
+    const n = this.units[unit]!.indexOf(docPath);
+    if (n < 0) throw new Refused(`${docPath} isnt one of finder ${unit}'s docs: run each doc command its brief lists.`);
+    const text = paged(docPath, fs.readFileSync(path.join(this.state.root, docPath), 'utf8'), page);
+    this.#markPrinted(`unit-${unit}`, n, page);
+    return text;
   }
 
-  /** Mark a page of the doc read served as printed, by the doc's number from 0. */
+  /** The pages of the unit's docs that doc hasn't printed yet. */
+  unread(unit: number): { path: string; page: number }[] {
+    return this.units[unit]!.flatMap((docPath, n) =>
+      this.#unprinted(`unit-${unit}`, n, docPath).map((page) => ({ path: docPath, page })),
+    );
+  }
+
+  /** Mark a page of a doc read served as printed, by the doc's number from 0. */
   printed(n: number, page: number): void {
-    publish(this.#picker(`printed-${n}.${page}`), '');
+    this.#markPrinted('picker', n, page);
   }
 
   /** The pages of a doc read served that it hasn't printed yet, by the doc's number from 0. */
   unprinted(n: number): number[] {
-    return this.#pages(this.found()[n]!).filter((page) => !exists(this.#picker(`printed-${n}.${page}`)));
+    return this.#unprinted('picker', n, this.found()[n]!);
   }
 
   /**
