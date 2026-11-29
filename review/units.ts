@@ -33,8 +33,9 @@ const DEFAULTS: Config = {
     // In three runs each on two repos, Haiku also picked every skill in a folder the docs named to describe the
     // layout, 32,000 characters that cost a finder more than Haiku saved, and used about twice Sonnet's tokens.
     picker: { model: 'sonnet' },
-    // About 7,500 tokens of docs, which keeps the number of units near what one unit per pack gave.
-    finders: { unitChars: 30_000 },
+    // About 15,000 tokens of docs. A finder used about 55,000 tokens before it read a doc, for its prompt, its tools
+    // and the diff, so fewer, larger units cost less, and the doc picker leaves out docs that govern other work.
+    finders: { unitChars: 60_000 },
   },
 };
 

@@ -113,8 +113,8 @@ export async function pickAll(
     }
     const docs = [...served.stdout.matchAll(/^Doc \d+ of \d+ found so far: (.+)$/gm)].map((m) => m[1]!);
     read.push(...docs);
-    const answers = docs.map((doc) => ({ doc, docs: pointers[doc] ?? [] }));
-    fs.writeFileSync(answer, JSON.stringify({ answers }));
+    const answers = docs.map((doc) => ({ doc, docs: pointers[doc] ?? [], skipped: [] }));
+    fs.writeFileSync(answer, JSON.stringify({ answers, searched: [] }));
     const taken = await step('found');
     assert.equal(taken.status, 0, taken.stderr);
     if (taken.stdout.startsWith('Every doc found has been read')) return read;

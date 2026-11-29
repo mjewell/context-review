@@ -140,35 +140,60 @@ export function groupsSchema(): Schema {
   };
 }
 
-/** The doc picker's answer for the docs it was just served: for each, the docs it points to and the text that does. */
+/**
+ * The doc picker's answer for the docs it was just served: for each, the pointers it followed and the ones it didn't,
+ * with the text that points and why it didn't follow one. Then the docs it found by searching, with why each might
+ * apply.
+ */
 export function foundSchema(): Schema {
   const text = (description: string): Schema => ({ type: 'string', description });
+  const pointerProperties = {
+    path: text('A doc it points to, by its path from the repo root.'),
+    quote: text('The text in the served doc that points there, copied word for word from one line.'),
+  };
   const pointer: Schema = {
     type: 'object',
     additionalProperties: false,
     required: ['path', 'quote'],
+    properties: pointerProperties,
+  };
+  const skipped: Schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['path', 'quote', 'reason'],
     properties: {
-      path: text('A doc it points to, by its path from the repo root.'),
-      quote: text('The text in the served doc that points there, copied word for word from one line.'),
+      ...pointerProperties,
+      reason: text("Why that doc's rules can't govern this change, from what the pointer says it holds."),
+    },
+  };
+  const searched: Schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['path', 'reason'],
+    properties: {
+      path: text('A doc you found by searching, by its path from the repo root.'),
+      reason: text("Why that doc's rules might govern this change."),
     },
   };
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['answers'],
+    required: ['answers', 'searched'],
     properties: {
       answers: {
         type: 'array',
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['doc', 'docs'],
+          required: ['doc', 'docs', 'skipped'],
           properties: {
             doc: text('A doc you were served, by its path from the repo root.'),
-            docs: { type: 'array', items: pointer },
+            docs: { type: 'array', items: pointer, description: 'The pointers in it you followed.' },
+            skipped: { type: 'array', items: skipped, description: "The pointers in it you didn't follow." },
           },
         },
       },
+      searched: { type: 'array', items: searched },
     },
   };
 }

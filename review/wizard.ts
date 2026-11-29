@@ -16,7 +16,17 @@ import { quote, repr } from '../src/pystr.ts';
 import { Stop } from '../src/stop.ts';
 import { Change, commit, git, Refused } from './change.ts';
 import * as ciSummary from './ci_summary.ts';
-import { instructionFiles, markdownFiles, type Pointer, pointerErrors } from './docs.ts';
+import {
+  type FoundAnswer,
+  instructionFiles,
+  markdownFiles,
+  type Pointer,
+  pointerErrors,
+  type Searched,
+  type Skipped,
+  searchedErrors,
+  skippedErrors,
+} from './docs.ts';
 import { type Cited, evidenceErrors } from './evidence.ts';
 import { type Finding, KINDS } from './finding.ts';
 import { GitHubError } from './github.ts';
@@ -128,6 +138,17 @@ function init(args: Values): void {
   print(lines.join('\n'));
 }
 
+/** Each pointer the doc picker didn't follow, with its reason, for whoever reads the run to check, or none. */
+function skippedLines(run: Run): string {
+  const skipped = run.skipped();
+  if (!skipped.length) return '';
+  const docs = skipped.length === 1 ? 'its doc' : 'their docs';
+  return (
+    `The picker didn't follow ${counted(skipped.length, 'pointer')}, so no finder checks ${docs}:\n` +
+    skipped.map((pointer) => `  ${pointer.path}, from ${pointer.from}: ${pointer.reason}\n`).join('')
+  );
+}
+
 /** What the orchestrator does to start the finders, once the picks are in. */
 function startFinders(run: Run): string {
   return [
@@ -144,6 +165,9 @@ function pickerBrief(run: Run): void {
       root: run.state.root,
       read: run.command('read'),
       found: run.command('found'),
+      files: run.command('files'),
+      diff: run.command('diff', '<path>'),
+      log: run.command('log'),
       answer: run.answer('found.json'),
       schema: JSON.stringify(foundSchema(), null, 1),
     }),
@@ -174,8 +198,8 @@ function read(args: Values): void {
   const them = batch.length === 1 ? 'it' : 'each of them';
   print(
     `${served.join('\n\n')}\n` +
-      `When you have read ${them}, write the docs ${them === 'it' ? 'it points' : 'each points'} to as JSON to ` +
-      `\`${run.answer('found.json')}\`, with your tool for writing files, then run \`${run.command('found')}\`.`,
+      `When you have read ${them}, write your answer for ${them} as JSON to \`${run.answer('found.json')}\`, with ` +
+      `your tool for writing files, then run \`${run.command('found')}\`.`,
   );
 }
 
@@ -211,7 +235,9 @@ function found(args: Values): void {
     }
   }
   const text = answer('answer', run.answer('found.json'), command, foundSchema(), 'hand it in');
-  const entries: { doc: string; docs: Pointer[] }[] = JSON.parse(text).answers;
+  const parsed: { answers: { doc: string; docs: Pointer[]; skipped: Skipped[] }[]; searched: Searched[] } =
+    JSON.parse(text);
+  const entries = parsed.answers;
   const { root, instructions, unitChars } = run.state;
   const before = run.found();
   const served = waiting.map((n) => before[n]!);
@@ -220,7 +246,11 @@ function found(args: Values): void {
     ...coverageErrors(entries, served),
     ...entries
       .filter((entry) => served.includes(entry.doc))
-      .flatMap((entry) => pointerErrors(entry.docs, entry.doc, root, files, instructions)),
+      .flatMap((entry) => [
+        ...pointerErrors(entry.docs, entry.doc, root, files, instructions),
+        ...skippedErrors(entry.skipped, entry.doc, root, files, instructions),
+      ]),
+    ...searchedErrors(parsed.searched, files, instructions),
   ];
   if (wrong.length) {
     throw new Refused(
@@ -228,9 +258,10 @@ function found(args: Values): void {
         `Fix it, then hand it in again with \`${command}\`.`,
     );
   }
-  const answers = waiting.map((n): [number, string] => {
+  const answers = waiting.map((n, i): [number, string] => {
     const entry = entries.find((one) => one.doc === before[n])!;
-    return [n, JSON.stringify({ docs: entry.docs })];
+    const found: FoundAnswer = { docs: entry.docs, skipped: entry.skipped, searched: i ? [] : parsed.searched };
+    return [n, JSON.stringify(found)];
   });
   run.acceptFound(answers, (docs) => packed(docs, root, unitChars));
   const docs = run.found();
@@ -262,8 +293,9 @@ function brief(args: Values): void {
     // The uncovered finder searches every unit's docs for a rule that settles a choice, rather than reading each in
     // full, so it reads them with its own tools.
     name = 'uncovered-prompt.md';
-    docs = run.units
-      .flat()
+    // It searches the docs of pointers the picker didn't follow too, since a rule there can settle a choice even when
+    // the picker judged the doc doesn't govern the change.
+    docs = [...run.units.flat(), ...run.skipped().map((pointer) => pointer.path)]
       .map((docPath) => `- \`${docPath}\`\n`)
       .join('');
   } else {
@@ -442,7 +474,7 @@ function nextStep(args: Values): void {
     return;
   }
   if (!run.anyAnswered()) {
-    print(`The docs are picked, in ${counted(run.units.length, 'unit')}.\n${startFinders(run)}`);
+    print(`The docs are picked, in ${counted(run.units.length, 'unit')}.\n${skippedLines(run)}${startFinders(run)}`);
     return;
   }
   if (phase === 'merge') {

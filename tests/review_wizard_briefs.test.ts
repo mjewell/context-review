@@ -173,7 +173,7 @@ describe('commands run through a shell', () => {
     exits(init, 0);
     const bash = (line: string) => run(['bash', '-c', line], { cwd: c.repo, env: c.env });
     const pickerBrief = (await bash(/Run `(.+ brief picker)`/.exec(init.stdout)![1]!)).stdout;
-    const readDoc = /Run `(.+ read)` to get the next doc/.exec(pickerBrief)![1]!;
+    const readDoc = /Then run `(.+ read)`\. It serves/.exec(pickerBrief)![1]!;
     const handIn = /Then run `(.+ found)`/.exec(pickerBrief)![1]!;
     const foundFile = /Write your answer as JSON to `(.+?)`/.exec(pickerBrief)![1]!;
     for (let done = false; !done; ) {
@@ -181,8 +181,9 @@ describe('commands run through a shell', () => {
       const answers = [...served.matchAll(/^Doc \d+ of \d+ found so far: (.+)$/gm)].map(([, doc]) => ({
         doc,
         docs: doc === 'AGENTS.md' ? [{ path: 'docs/testing.md', quote: 'testing' }] : [],
+        skipped: [],
       }));
-      fs.writeFileSync(foundFile, JSON.stringify({ answers }));
+      fs.writeFileSync(foundFile, JSON.stringify({ answers, searched: [] }));
       const taken = await bash(handIn);
       exits(taken, 0);
       done = taken.stdout.startsWith('Every doc found has been read');

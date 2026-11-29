@@ -10,7 +10,7 @@ import { exists } from '../src/paths.ts';
 import { dumps } from '../src/pyjson.ts';
 import { quote } from '../src/pystr.ts';
 import { Change, Refused } from './change.ts';
-import type { Pointer } from './docs.ts';
+import type { FoundAnswer } from './docs.ts';
 import type { Finding, RunFinding, RunFindings } from './finding.ts';
 import { count, paged } from './pages.ts';
 import type { Source } from './report.ts';
@@ -113,17 +113,41 @@ export class Run {
   }
 
   /**
-   * The docs found so far, in the order they were found: the instruction files, then each new doc an answer names. A
-   * doc named again keeps its first place. It's worked out from the answers found took, so no file holds a list that
-   * could fall out of step with them.
+   * The docs found so far, in the order they were found: the instruction files, then each new doc an answer names,
+   * through a pointer it followed or a search. A doc named again keeps its first place. It's worked out from the
+   * answers found took, so no file holds a list that could fall out of step with them.
    */
   found(): string[] {
     const docs = [...this.state.instructions];
-    for (let n = 0; exists(this.#picker(`found-${n}.json`)); n++) {
-      const pointers: Pointer[] = JSON.parse(fs.readFileSync(this.#picker(`found-${n}.json`), 'utf8')).docs;
-      for (const pointer of pointers) if (!docs.includes(pointer.path)) docs.push(pointer.path);
+    for (const answer of this.#answers()) {
+      for (const doc of [...answer.docs, ...answer.searched]) if (!docs.includes(doc.path)) docs.push(doc.path);
     }
     return docs;
+  }
+
+  /**
+   * Each pointer the doc picker didn't follow, once per doc, with the doc it was in, unless the picker found that doc
+   * another way, so no finder checks it.
+   */
+  skipped(): { path: string; from: string; reason: string }[] {
+    const found = this.found();
+    const skipped: { path: string; from: string; reason: string }[] = [];
+    for (const [n, answer] of this.#answers().entries()) {
+      for (const pointer of answer.skipped) {
+        if (found.includes(pointer.path) || skipped.some((one) => one.path === pointer.path)) continue;
+        skipped.push({ path: pointer.path, from: found[n]!, reason: pointer.reason });
+      }
+    }
+    return skipped;
+  }
+
+  /** The answers found took, one for each doc read, in the order the docs were found. */
+  #answers(): FoundAnswer[] {
+    const answers: FoundAnswer[] = [];
+    for (let n = 0; exists(this.#picker(`found-${n}.json`)); n++) {
+      answers.push(JSON.parse(fs.readFileSync(this.#picker(`found-${n}.json`), 'utf8')));
+    }
+    return answers;
   }
 
   /** Refuses once every doc found is read, since the units are built from them then. */
@@ -164,8 +188,8 @@ export class Run {
   }
 
   /**
-   * Keep the doc picker's answer for each doc it was served, each the JSON text of the docs that one points to, in the
-   * order they were served. Once that leaves no doc found unread, keep the units built from them too, which start the
+   * Keep the doc picker's answer for each doc it was served, each the JSON text of a FoundAnswer, in the order they were
+   * served. Once that leaves no doc found unread, keep the units built from them too, which start the
    * finders.
    */
   acceptFound(answers: readonly [number, string][], units: (docs: readonly string[]) => string[][]): void {
