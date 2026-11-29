@@ -81,7 +81,7 @@ export class WizardCase extends GitCase {
     return ['review', '--run', this.runDir, ...args].join(' ');
   }
 
-  /** Where an agent writes one of this run's answers, such as unit-1.json or uncovered.json. */
+  /** Where an agent writes one of this run's answers, such as finder-1.json or uncovered.json. */
   answerPath(name: string): string {
     return path.join(this.env.TMPDIR!, 'context-review-answers', path.basename(this.runDir), name);
   }
@@ -152,18 +152,22 @@ export function deviation(headline = 'Tests reach into a private helper', file =
   };
 }
 
+/** The docs of each unit's finder in this repo, as its brief lists them. */
+const UNIT_DOCS = [['AGENTS.md'], ['docs/testing.md', 'docs/git.md'], ['docs/prose.md']];
+
 /** A finder at the end of its brief: it read its docs, writes its answer where the brief says, and submits it. */
 export class SubmitCase extends StartedCase {
   /** A finder's answer, by its unit's number or as the uncovered finder, written where its brief says, then submitted. */
   submit(finder: number | 'uncovered', findings: string | readonly unknown[]): Promise<Result> {
     const text = typeof findings === 'string' ? findings : JSON.stringify({ findings });
-    fs.writeFileSync(this.answerPath(finder === 'uncovered' ? 'uncovered.json' : `unit-${finder}.json`), text);
-    return this.step('submit', ...(finder === 'uncovered' ? ['uncovered'] : ['unit', String(finder)]));
+    fs.writeFileSync(this.answerPath(finder === 'uncovered' ? 'uncovered.json' : `finder-${finder}.json`), text);
+    return this.step('submit', ...(finder === 'uncovered' ? ['uncovered'] : ['finder', String(finder)]));
   }
 
+  /** The first count docs of a unit's finder, read by their paths, as its brief lists them. */
   async readDocs(unit: number, count: number): Promise<void> {
-    for (let n = 1; n <= count; n++) {
-      const result = await this.step('doc', 'unit', String(unit), String(n));
+    for (const doc of UNIT_DOCS[unit]!.slice(0, count)) {
+      const result = await this.step('doc', 'finder', String(unit), doc);
       assert.equal(result.status, 0, result.stderr);
     }
   }

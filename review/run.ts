@@ -205,28 +205,30 @@ export class Run {
   }
 
   /**
-   * The finder a command names by its role, as next prints it: `unit <n>`, or `uncovered`. A bare number is refused,
-   * so a log line always says which kind of finder a step is for.
+   * The finder a command names, as next prints it: `finder <n>` for a unit's finder, or `uncovered`. A bare number is
+   * refused, so a log line always says which agent a step is for.
    */
   finder(role: string, n: string | undefined): number {
     if (role === 'uncovered' && n === undefined) return this.uncovered;
-    if (role !== 'unit' || n === undefined) {
-      throw new Refused(`${role} isnt a finder: name one as next does, such as \`unit 0\` or \`uncovered\`.`);
+    if (role !== 'finder' || n === undefined) {
+      throw new Refused(`${role} isnt a finder: name one as next does, such as \`finder 0\` or \`uncovered\`.`);
     }
     if (!/^\d+$/.test(n) || Number(n) >= this.units.length) {
-      throw new Refused(`There is no unit ${n}: next named units 0 to ${this.units.length - 1}.`);
+      throw new Refused(
+        `There is no finder ${n}: next named finders 0 to ${this.units.length - 1}, and the uncovered finder.`,
+      );
     }
     return Number(n);
   }
 
   /** How a command names a finder, the way finder() reads it back. */
   finderArgs(finder: number): string[] {
-    return finder === this.uncovered ? ['uncovered'] : ['unit', String(finder)];
+    return finder === this.uncovered ? ['uncovered'] : ['finder', String(finder)];
   }
 
   /** The file a finder writes its answer to, in the answers folder. */
   finderAnswer(finder: number): string {
-    return this.answer(finder === this.uncovered ? 'uncovered.json' : `unit-${finder}.json`);
+    return this.answer(finder === this.uncovered ? 'uncovered.json' : `finder-${finder}.json`);
   }
 
   /**
@@ -238,17 +240,15 @@ export class Run {
   }
 
   /**
-   * One page of a unit's doc, by its number in the unit's brief, from 1, once that page is marked served. Marking it
-   * here is what lets submit check that every page of every doc was read, so no step prints a doc without it.
+   * One page of a unit's doc, by its path, once that page is marked served. Marking it here is what lets submit check
+   * that every page of every doc was read, so no step prints a doc without it.
    */
-  serve(unit: number, n: string, page: number): string {
-    const docs = this.units[unit]!;
-    if (!/^\d+$/.test(n) || Number(n) < 1 || Number(n) > docs.length)
-      throw new Refused(`Unit ${unit} has ${counted(docs.length, 'doc')}.`);
-    const docPath = docs[Number(n) - 1]!;
+  serve(unit: number, docPath: string, page: number): string {
+    const n = this.units[unit]!.indexOf(docPath) + 1;
+    if (!n) throw new Refused(`${docPath} isnt one of finder ${unit}'s docs: run each doc command its brief lists.`);
     const text = paged(docPath, fs.readFileSync(path.join(this.state.root, docPath), 'utf8'), page);
     fs.mkdirSync(this.#served(unit), { recursive: true });
-    publish(path.join(this.#served(unit), `${Number(n)}.${page}`), '');
+    publish(path.join(this.#served(unit), `${n}.${page}`), '');
     return text;
   }
 
@@ -392,7 +392,7 @@ export class Run {
   /** Each finder's number, its label, and the one-line prompt the orchestrator gives it. */
   finders(): [number, string, string][] {
     const labels = this.units.map((unit) => (unit.length === 1 ? unit[0]! : counted(unit.length, 'doc')));
-    const named: [number, string][] = labels.map((label, n) => [n, `unit ${n}, ${label}`]);
+    const named: [number, string][] = labels.map((label, n) => [n, `finder ${n}, ${label}`]);
     named.push([this.uncovered, 'the uncovered finder']);
     return named.map(([n, label]) => [
       n,

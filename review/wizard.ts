@@ -301,7 +301,7 @@ function brief(args: Values): void {
   } else {
     name = 'unit-prompt.md';
     docs = run.units[finder]!.map(
-      (docPath, n) => `- \`${docPath}\`: run \`${run.command('doc', 'unit', String(finder), String(n + 1))}\`\n`,
+      (docPath) => `- \`${docPath}\`: run \`${run.command('doc', 'finder', String(finder), docPath)}\`\n`,
     ).join('');
   }
   print(
@@ -341,12 +341,12 @@ function sourcesStep(args: Values): void {
 function doc(args: Values): void {
   const run = new Run(String(args.run));
   // Only a unit's finder reads docs through doc. The uncovered finder searches them with its own tools.
-  if (args.kind !== 'unit') {
+  if (args.kind === 'uncovered') {
     throw new Refused(
       `The uncovered finder has no docs to read through doc: search them in the repo at ${run.state.root}.`,
     );
   }
-  print(run.serve(run.finder('unit', String(args.unit)), String(args.n), page(String(args.page))), '');
+  print(run.serve(run.finder(String(args.kind), String(args.unit)), String(args.path), page(String(args.page))), '');
 }
 
 /** The page a step's argument names, from 1. */
@@ -412,8 +412,8 @@ function submit(args: Values): void {
     const unread = run.unread(finder);
     if (unread.length) {
       const listed = unread
-        .map(({ n, path: docPath, page: p }) => {
-          const args = ['unit', String(finder), String(n), ...(p === 1 ? [] : [String(p)])];
+        .map(({ path: docPath, page: p }) => {
+          const args = ['finder', String(finder), docPath, ...(p === 1 ? [] : [String(p)])];
           return `${docPath} through \`${run.command('doc', ...args)}\``;
         })
         .join(', ');
@@ -434,7 +434,7 @@ function submit(args: Values): void {
     );
   }
   run.accept(finder, text);
-  const name = finder === run.uncovered ? "the uncovered finder's answer" : `unit ${finder}`;
+  const name = finder === run.uncovered ? "the uncovered finder's answer" : `finder ${finder}`;
   print(
     `${name[0]!.toUpperCase()}${name.slice(1)} is in, with ${counted(findings.length, 'finding')}. Tell whoever ` +
       `started you that ${name} is in, and stop.`,
@@ -656,16 +656,16 @@ const PARSER: Parser = {
     brief: {
       help: "print one finder's prompt",
       positionals: [
-        { dest: 'finder', help: 'unit, uncovered, picker or merge, as next names them' },
-        { dest: 'n', nargs: '?', help: "the unit's number, after unit" },
+        { dest: 'finder', help: 'finder, uncovered, picker or merge, as next names them' },
+        { dest: 'n', nargs: '?', help: "the finder's number, after finder" },
       ],
     },
     doc: {
       help: "print one of a unit's docs",
       positionals: [
-        { dest: 'kind', help: 'unit, as the brief gives it' },
-        { dest: 'unit', help: "the unit's number" },
-        { dest: 'n', help: "the doc's number in the unit's brief" },
+        { dest: 'kind', help: 'finder, as the brief gives it' },
+        { dest: 'unit', help: "the finder's number" },
+        { dest: 'path', help: "the doc's path, as the brief lists it" },
         { dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' },
       ],
     },
@@ -684,8 +684,8 @@ const PARSER: Parser = {
     submit: {
       help: 'check the answer its brief named and take it',
       positionals: [
-        { dest: 'finder', help: 'unit or uncovered, as the brief gives it' },
-        { dest: 'n', nargs: '?', help: "the unit's number, after unit" },
+        { dest: 'finder', help: 'finder or uncovered, as the brief gives it' },
+        { dest: 'n', nargs: '?', help: "the finder's number, after finder" },
       ],
     },
     read: {

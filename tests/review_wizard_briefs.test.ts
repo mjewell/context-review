@@ -23,21 +23,21 @@ describe('brief', () => {
   test('names the repo the finders read, whatever folder they start in', async (t) => {
     const c = await BriefCase.make(t);
     const checkedOut = `The change's head is checked out at \`${fs.realpathSync(c.repo)}\``;
-    includes(await c.brief('unit', '1'), checkedOut);
+    includes(await c.brief('finder', '1'), checkedOut);
     includes(await c.brief('uncovered'), checkedOut);
-    excludes(await c.brief('unit', '1'), 'current folder');
+    excludes(await c.brief('finder', '1'), 'current folder');
     excludes(await c.brief('uncovered'), 'current folder');
   });
 
   test('names each of a units docs with the command that reads it', async (t) => {
     const c = await BriefCase.make(t);
-    const brief = await c.brief('unit', '1');
+    const brief = await c.brief('finder', '1');
 
     assert.ok(brief.startsWith("You're checking one unit of a context review."), brief.slice(0, 80));
     includes(
       brief,
-      `- \`docs/testing.md\`: run \`${c.command('doc', 'unit', '1', '1')}\`\n` +
-        `- \`docs/git.md\`: run \`${c.command('doc', 'unit', '1', '2')}\`\n`,
+      `- \`docs/testing.md\`: run \`${c.command('doc', 'finder', '1', 'docs/testing.md')}\`\n` +
+        `- \`docs/git.md\`: run \`${c.command('doc', 'finder', '1', 'docs/git.md')}\`\n`,
     );
     excludes(brief, 'prose.md');
     includes(
@@ -55,9 +55,9 @@ describe('brief', () => {
     excludes(brief, 'Grep');
     includes(
       brief,
-      `Write your answer as JSON to \`${c.answerPath('unit-1.json')}\`, with your tool for writing ` +
+      `Write your answer as JSON to \`${c.answerPath('finder-1.json')}\`, with your tool for writing ` +
         'files, not the shell. Then run exactly this command, and do what it prints:\n\n' +
-        `${c.command('submit', 'unit', '1')}\n\n` +
+        `${c.command('submit', 'finder', '1')}\n\n` +
         'Your answer must fit this JSON Schema:\n\n{\n "type": "object",',
     );
     includes(brief, '"take"');
@@ -81,10 +81,10 @@ describe('brief', () => {
 
   test('refuses a finder next didnt name', async (t) => {
     const c = await BriefCase.make(t);
-    const result = await c.wizard('--run', c.runDir, 'brief', 'unit', '3');
+    const result = await c.wizard('--run', c.runDir, 'brief', 'finder', '3');
 
     exits(result, 1);
-    includes(result.stderr, 'There is no unit 3: next named units 0 to 2.');
+    includes(result.stderr, 'There is no finder 3: next named finders 0 to 2, and the uncovered finder.');
   });
 });
 
@@ -103,16 +103,16 @@ class LongDocCase extends WizardCase {
   }
 
   submit(): Promise<Result> {
-    fs.writeFileSync(this.answerPath('unit-1.json'), JSON.stringify({ findings: [] }));
-    return this.step('submit', 'unit', '1');
+    fs.writeFileSync(this.answerPath('finder-1.json'), JSON.stringify({ findings: [] }));
+    return this.step('submit', 'finder', '1');
   }
 }
 
 /** doc prints one of a unit's docs, as the file is at the head. */
 describe('doc', () => {
-  test('prints the doc a units brief numbers', async (t) => {
+  test('prints the doc a finders brief names, by its path', async (t) => {
     const c = await StartedCase.make(t);
-    const result = await c.step('doc', 'unit', '1', '2');
+    const result = await c.step('doc', 'finder', '1', 'docs/git.md');
 
     exits(result, 0);
     assert.equal(result.stdout, '# Git\n\nSmall commits.\n');
@@ -120,8 +120,8 @@ describe('doc', () => {
 
   test('prints a doc longer than a page in pages', async (t) => {
     const c = await LongDocCase.make(t);
-    const first = await c.step('doc', 'unit', '1', '1');
-    const last = await c.step('doc', 'unit', '1', '1', '3');
+    const first = await c.step('doc', 'finder', '1', 'docs/testing.md');
+    const last = await c.step('doc', 'finder', '1', 'docs/testing.md', '3');
 
     exits(first, 0);
     assert.ok(first.stdout.startsWith('# Testing\n\nTest behavior.'), first.stdout.slice(0, 40));
@@ -131,22 +131,25 @@ describe('doc', () => {
 
   test('counts a doc read only once every page of it is printed', async (t) => {
     const c = await LongDocCase.make(t);
-    await c.step('doc', 'unit', '1', '1');
-    await c.step('doc', 'unit', '1', '1', '3');
+    await c.step('doc', 'finder', '1', 'docs/testing.md');
+    await c.step('doc', 'finder', '1', 'docs/testing.md', '3');
     const refused = await c.submit();
 
     exits(refused, 1);
-    includes(refused.stderr, `you didn't read docs/testing.md through \`${c.command('doc', 'unit', '1', '1', '2')}\``);
-    await c.step('doc', 'unit', '1', '1', '2');
+    includes(
+      refused.stderr,
+      `you didn't read docs/testing.md through \`${c.command('doc', 'finder', '1', 'docs/testing.md', '2')}\``,
+    );
+    await c.step('doc', 'finder', '1', 'docs/testing.md', '2');
     exits(await c.submit(), 0);
   });
 
-  test('refuses a doc the unit doesnt have', async (t) => {
+  test('refuses a path that isnt one of the finders docs', async (t) => {
     const c = await StartedCase.make(t);
-    const result = await c.step('doc', 'unit', '1', '3');
+    const result = await c.step('doc', 'finder', '1', 'docs/prose.md');
 
     exits(result, 1);
-    includes(result.stderr, 'Unit 1 has 2 docs.');
+    includes(result.stderr, "docs/prose.md isnt one of finder 1's docs: run each doc command its brief lists.");
   });
 
   test('refuses the uncovered finder which reads docs with its own tools', async (t) => {

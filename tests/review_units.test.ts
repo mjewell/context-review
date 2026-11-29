@@ -30,7 +30,7 @@ class UnitsCase extends GitCase {
   }
 }
 
-/** The labels init gives the finders, in order, such as "unit 0, AGENTS.md". */
+/** The labels init gives the finders, in order, such as "finder 0, AGENTS.md". */
 function labels(result: Result): string[] {
   assert.equal(result.status, 0, result.stderr);
   return [...result.stdout.matchAll(/^ {2}(.+?): Run /gm)].map((m) => m[1]!);
@@ -42,7 +42,7 @@ describe('units', () => {
   test('puts every doc in one unit when they fit the default budget', async (t) => {
     const c = await UnitsCase.make(t);
     const result = await c.init({ 'AGENTS.md': AGENTS, 'docs/a.md': 'A.\n', 'docs/b.md': 'B.\n' });
-    assert.deepEqual(labels(result), ['unit 0, 3 docs', 'the uncovered finder']);
+    assert.deepEqual(labels(result), ['finder 0, 3 docs', 'the uncovered finder']);
   });
 
   test('the default budget holds 60,000 characters of docs', async (t) => {
@@ -53,7 +53,7 @@ describe('units', () => {
       'docs/b.md': `${'b'.repeat(25_000)}\n`,
       'docs/c.md': `${'c'.repeat(15_000)}\n`,
     });
-    assert.deepEqual(labels(result), ['unit 0, 3 docs', 'unit 1, docs/c.md', 'the uncovered finder']);
+    assert.deepEqual(labels(result), ['finder 0, 3 docs', 'finder 1, docs/c.md', 'the uncovered finder']);
   });
 
   test('starts a new unit when the next doc would go over unitChars', async (t) => {
@@ -65,7 +65,7 @@ describe('units', () => {
       'docs/b.md': `${'b'.repeat(20)}\n`,
     });
     // AGENTS.md is 34 characters, and docs/a.md 3 more, so docs/b.md's 21 would go over 50.
-    assert.deepEqual(labels(result), ['unit 0, 2 docs', 'unit 1, docs/b.md', 'the uncovered finder']);
+    assert.deepEqual(labels(result), ['finder 0, 2 docs', 'finder 1, docs/b.md', 'the uncovered finder']);
   });
 
   test('gives a doc bigger than unitChars a unit of its own', async (t) => {
@@ -77,9 +77,9 @@ describe('units', () => {
       'docs/b.md': 'B.\n',
     });
     assert.deepEqual(labels(result), [
-      'unit 0, AGENTS.md',
-      'unit 1, docs/a.md',
-      'unit 2, docs/b.md',
+      'finder 0, AGENTS.md',
+      'finder 1, docs/a.md',
+      'finder 2, docs/b.md',
       'the uncovered finder',
     ]);
   });
@@ -93,9 +93,9 @@ describe('units', () => {
       'server/AGENTS.md': '# Server\n',
     });
     assert.deepEqual(labels(result), [
-      'unit 0, AGENTS.md',
-      'unit 1, server/AGENTS.md',
-      'unit 2, GLOSSARY.md',
+      'finder 0, AGENTS.md',
+      'finder 1, server/AGENTS.md',
+      'finder 2, GLOSSARY.md',
       'the uncovered finder',
     ]);
   });

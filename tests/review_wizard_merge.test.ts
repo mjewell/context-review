@@ -25,7 +25,7 @@ describe('next', () => {
     assert.equal(
       result.stdout,
       "Waiting on 2 finders, whose answers aren't in yet:\n" +
-        `  unit 1, 2 docs: Run \`${c.command('brief', 'unit', '1')}\` and follow what it says.\n` +
+        `  finder 1, 2 docs: Run \`${c.command('brief', 'finder', '1')}\` and follow what it says.\n` +
         `  the uncovered finder: Run \`${c.command('brief', 'uncovered')}\` and follow what it says.\n` +
         'If one of them stopped without its answer going in, start it again in the foreground, with the same ' +
         'prompt. ' +

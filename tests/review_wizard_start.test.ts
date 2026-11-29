@@ -23,9 +23,9 @@ describe('init', () => {
       'Start these 4 subagents now, in the foreground, all in one message, so they run at once and you ' +
         'wait for every answer. Give each exactly this prompt:',
     );
-    includes(out, `unit 0, AGENTS.md: Run \`${c.command('brief', 'unit', '0')}\` and follow what it says.`);
-    includes(out, `unit 1, 2 docs: Run \`${c.command('brief', 'unit', '1')}\` and follow what it says.`);
-    includes(out, `unit 2, docs/prose.md: Run \`${c.command('brief', 'unit', '2')}\` and follow what it says.`);
+    includes(out, `finder 0, AGENTS.md: Run \`${c.command('brief', 'finder', '0')}\` and follow what it says.`);
+    includes(out, `finder 1, 2 docs: Run \`${c.command('brief', 'finder', '1')}\` and follow what it says.`);
+    includes(out, `finder 2, docs/prose.md: Run \`${c.command('brief', 'finder', '2')}\` and follow what it says.`);
     includes(out, `the uncovered finder: Run \`${c.command('brief', 'uncovered')}\` and follow what it says.`);
     includes(out, `When all of them have answered, run \`${c.command('next')}\`.`);
     assert.ok(fs.statSync(c.runDir).isDirectory());

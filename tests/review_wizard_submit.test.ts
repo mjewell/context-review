@@ -20,7 +20,7 @@ describe('submit', () => {
     exits(result, 0);
     assert.equal(
       result.stdout,
-      'Unit 1 is in, with 1 finding. Tell whoever started you that unit 1 is in, and ' + 'stop.\n',
+      'Finder 1 is in, with 1 finding. Tell whoever started you that finder 1 is in, and ' + 'stop.\n',
     );
   });
 
@@ -34,9 +34,9 @@ describe('submit', () => {
     assert.equal(result.stdout, '');
     includes(
       result.stderr,
-      `Not taken: you didn't read docs/git.md through \`${c.command('doc', 'unit', '1', '2')}\`. Read it, ` +
+      `Not taken: you didn't read docs/git.md through \`${c.command('doc', 'finder', '1', 'docs/git.md')}\`. Read it, ` +
         'check the diff against it, update your answer, then submit it again with ' +
-        `\`${c.command('submit', 'unit', '1')}\`.`,
+        `\`${c.command('submit', 'finder', '1')}\`.`,
     );
     assert.ok(!fs.existsSync(path.join(c.runDir, 'accepted', 'unit-1.json')));
   });
@@ -68,7 +68,7 @@ describe('submit', () => {
         '  findings[0] needs take\n' +
         '  findings[0].kind must be one of "deviation", "conflict", "uncovered choice"\n' +
         '  findings[0].spots[0].line must be an integer\n' +
-        `Fix it, then submit it again with \`${c.command('submit', 'unit', '1')}\`.`,
+        `Fix it, then submit it again with \`${c.command('submit', 'finder', '1')}\`.`,
     );
   });
 
@@ -96,7 +96,7 @@ describe('submit', () => {
         '  findings[1].spots[1]: lines count from 1, so there is no line 0\n' +
         '  findings[1].spots[2]: lines count from 1, so there is no line -3\n' +
         '  findings[1].spots[3]: tests/test_app.py has 1 line at the head, so there is no line 2\n' +
-        `Fix it, then submit it again with \`${c.command('submit', 'unit', '1')}\`.\n`,
+        `Fix it, then submit it again with \`${c.command('submit', 'finder', '1')}\`.\n`,
     );
     assert.equal(fs.readFileSync(accepted, 'utf8'), before);
   });
@@ -179,13 +179,13 @@ describe('submit', () => {
     const c = await SubmitCase.make(t);
     await c.readDocs(1, 2);
 
-    const result = await c.step('submit', 'unit', '1');
+    const result = await c.step('submit', 'finder', '1');
 
     exits(result, 1);
     includes(
       result.stderr,
-      `Not taken: there is no answer at ${c.answerPath('unit-1.json')}. Write it there as JSON, ` +
-        `with your tool for writing files, then submit it again with \`${c.command('submit', 'unit', '1')}\`.`,
+      `Not taken: there is no answer at ${c.answerPath('finder-1.json')}. Write it there as JSON, ` +
+        `with your tool for writing files, then submit it again with \`${c.command('submit', 'finder', '1')}\`.`,
     );
   });
 });
