@@ -439,6 +439,17 @@ function submitGroups(args: Values): void {
   print(`${counted(findings.length, 'finding')} are in ${run.findingsFile}. Tell whoever started you, and stop.`);
 }
 
+// Every step that prints a file prints it in pages, and an agent names one the same way in each.
+const PAGE = { dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' } as const;
+// init and from-pr each start a run, which keeps how an agent runs the wizard for every command it prints.
+const COMMAND = {
+  flag: '--command',
+  dest: 'command',
+  metavar: 'COMMAND',
+  required: true,
+  help: 'how an agent runs the wizard, such as "npx context-review@0.1.0"',
+} as const;
+
 const PARSER: Parser = {
   prog: 'context-review',
   help: '',
@@ -468,13 +479,7 @@ const PARSER: Parser = {
           dest: 'uncommitted',
           help: 'review the working files, as a commit made from them on top of HEAD, instead of a head',
         },
-        {
-          flag: '--command',
-          dest: 'command',
-          metavar: 'COMMAND',
-          required: true,
-          help: 'how an agent runs the wizard, ' + 'such as "npx context-review@0.1.0"',
-        },
+        COMMAND,
       ],
     },
     brief: {
@@ -490,20 +495,17 @@ const PARSER: Parser = {
         { dest: 'kind', help: 'finder, as the brief gives it' },
         { dest: 'unit', help: "the finder's number" },
         { dest: 'path', help: "the doc's path, as the brief lists it" },
-        { dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' },
+        PAGE,
       ],
     },
     files: { help: 'list the paths the change touches' },
     diff: {
       help: "print one path's diff, numbered",
-      positionals: [
-        { dest: 'path', help: 'a path files lists' },
-        { dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' },
-      ],
+      positionals: [{ dest: 'path', help: 'a path files lists' }, PAGE],
     },
     log: {
       help: "print the change's commits",
-      positionals: [{ dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' }],
+      positionals: [PAGE],
     },
     submit: {
       help: 'check the answer its brief named and take it',
@@ -514,7 +516,7 @@ const PARSER: Parser = {
     },
     read: {
       help: 'serve the doc picker the next docs to read',
-      positionals: [{ dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' }],
+      positionals: [PAGE],
     },
     found: { help: "check the doc picker's answer for the doc read served, and take it" },
     next: { help: 'print what to do now' },
@@ -531,13 +533,7 @@ const PARSER: Parser = {
           help: "the login the review workflow posts as: github-actions for the workflow's own token",
         },
         { flag: '--stale', dest: 'stale', help: 'go on with findings CI made before the PR last moved' },
-        {
-          flag: '--command',
-          dest: 'command',
-          metavar: 'COMMAND',
-          required: true,
-          help: 'how an agent runs the wizard, such as "npx context-review@0.1.0"',
-        },
+        COMMAND,
       ],
     },
     finding: {
