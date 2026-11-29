@@ -21,6 +21,7 @@ import { type Cited, evidenceErrors } from './evidence.ts';
 import { type Finding, KINDS } from './finding.ts';
 import { GitHubError } from './github.ts';
 import { aKind, kindText } from './kinds.ts';
+import { paged } from './pages.ts';
 import { prompt } from './prompts.ts';
 import { findingsIn, Rejected } from './report.ts';
 import { counted, newRun, Run } from './run.ts';
@@ -158,11 +159,18 @@ function read(args: Values): void {
   const run = new Run(String(args.run));
   const batch = run.serveNext(BATCH_CHARS);
   const docs = run.found();
+  const p = page(String(args.page));
+  // Only a doc served alone can take more than a page, since docs served together fit in one.
   const served = batch.map((n) => {
     const doc = docs[n]!;
-    const text = fs.readFileSync(path.join(run.state.root, doc), 'utf8');
+    const text = paged(doc, fs.readFileSync(path.join(run.state.root, doc), 'utf8'), p);
+    run.printed(n, p);
     return `Doc ${n + 1} of ${docs.length} found so far: ${doc}\n\n${text}`;
   });
+  if (batch.some((n) => run.unprinted(n).length)) {
+    print(served.join('\n\n'), '');
+    return;
+  }
   const them = batch.length === 1 ? 'it' : 'each of them';
   print(
     `${served.join('\n\n')}\n` +
@@ -192,6 +200,15 @@ function found(args: Values): void {
   const waiting = run.awaiting();
   if (!waiting.length) {
     throw new Refused(`Not taken: no doc is served yet. Run \`${run.command('read')}\` to get one.`);
+  }
+  for (const n of waiting) {
+    const [first] = run.unprinted(n);
+    if (first) {
+      throw new Refused(
+        `Not taken: you didn't read every page of ${run.found()[n]}: run ` +
+          `\`${run.command('read', ...(first === 1 ? [] : [String(first)]))}\`, and read on from there.`,
+      );
+    }
   }
   const text = answer('answer', run.answer('found.json'), command, foundSchema(), 'hand it in');
   const entries: { doc: string; docs: Pointer[] }[] = JSON.parse(text).answers;
@@ -291,7 +308,7 @@ function sourcesStep(args: Values): void {
 
 function doc(args: Values): void {
   const run = new Run(String(args.run));
-  print(run.serve(run.finder(String(args.unit)), String(args.n)), '');
+  print(run.serve(run.finder(String(args.unit)), String(args.n), page(String(args.page))), '');
 }
 
 /** The page a step's argument names, from 1. */
@@ -357,7 +374,10 @@ function submit(args: Values): void {
     const unread = run.unread(finder);
     if (unread.length) {
       const listed = unread
-        .map(([n, docPath]) => `${docPath} through \`${run.command('doc', String(finder), String(n))}\``)
+        .map(({ n, path: docPath, page: p }) => {
+          const args = p === 1 ? [String(finder), String(n)] : [String(finder), String(n), String(p)];
+          return `${docPath} through \`${run.command('doc', ...args)}\``;
+        })
         .join(', ');
       const them = unread.length === 1 ? 'it' : 'them';
       throw new Refused(
@@ -604,6 +624,7 @@ const PARSER: Parser = {
       positionals: [
         { dest: 'unit', help: "the unit's number" },
         { dest: 'n', help: "the doc's number in the unit's brief" },
+        { dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' },
       ],
     },
     files: { help: 'list the paths the change touches' },
@@ -622,7 +643,10 @@ const PARSER: Parser = {
       help: 'check the answer its brief named and take it',
       positionals: [{ dest: 'finder', help: "the finder's number" }],
     },
-    read: { help: 'serve the doc picker the next doc to read' },
+    read: {
+      help: 'serve the doc picker the next docs to read',
+      positionals: [{ dest: 'page', nargs: '?', default: '1', help: 'which page, from 1' }],
+    },
     found: { help: "check the doc picker's answer for the doc read served, and take it" },
     next: { help: 'print what to do now' },
     sources: { help: "print the finders' findings, numbered for the merge" },

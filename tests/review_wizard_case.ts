@@ -106,6 +106,11 @@ export async function pickAll(
   for (;;) {
     const served = await step('read');
     assert.equal(served.status, 0, served.stderr);
+    // A doc longer than a page is served alone, a page at a time.
+    for (let more = served.stdout; /run it again with page (\d+) for more\)\n$/.test(more); ) {
+      const next = /run it again with page (\d+) for more\)\n$/.exec(more)![1]!;
+      more = (await step('read', next)).stdout;
+    }
     const docs = [...served.stdout.matchAll(/^Doc \d+ of \d+ found so far: (.+)$/gm)].map((m) => m[1]!);
     read.push(...docs);
     const answers = docs.map((doc) => ({ doc, docs: pointers[doc] ?? [] }));

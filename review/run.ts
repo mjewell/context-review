@@ -12,6 +12,7 @@ import { quote } from '../src/pystr.ts';
 import { Change, Refused } from './change.ts';
 import type { Pointer } from './docs.ts';
 import type { Finding, RunFinding, RunFindings } from './finding.ts';
+import { count, paged } from './pages.ts';
 import type { Source } from './report.ts';
 
 const STATE = 'state.json';
@@ -196,10 +197,10 @@ export class Run {
   }
 
   /**
-   * The text of a unit's doc, by its number in the unit's brief, from 1, once it's marked served. Marking it here is
-   * what lets submit check that every doc was read, so no step prints a doc without it.
+   * One page of a unit's doc, by its number in the unit's brief, from 1, once that page is marked served. Marking it
+   * here is what lets submit check that every page of every doc was read, so no step prints a doc without it.
    */
-  serve(unit: number, n: string): string {
+  serve(unit: number, n: string, page: number): string {
     if (unit === this.uncovered) {
       throw new Refused(
         `The uncovered finder has no docs to read through doc: search them in the repo at ${this.state.root}.`,
@@ -208,17 +209,36 @@ export class Run {
     const docs = this.units[unit]!;
     if (!/^\d+$/.test(n) || Number(n) < 1 || Number(n) > docs.length)
       throw new Refused(`Unit ${unit} has ${counted(docs.length, 'doc')}.`);
-    const text = fs.readFileSync(path.join(this.state.root, docs[Number(n) - 1]!), 'utf8');
+    const docPath = docs[Number(n) - 1]!;
+    const text = paged(docPath, fs.readFileSync(path.join(this.state.root, docPath), 'utf8'), page);
     fs.mkdirSync(this.#served(unit), { recursive: true });
-    publish(path.join(this.#served(unit), String(Number(n))), '');
+    publish(path.join(this.#served(unit), `${Number(n)}.${page}`), '');
     return text;
   }
 
-  /** The unit's docs that doc hasn't printed yet, each with its number in the unit's brief, from 1. */
-  unread(unit: number): [number, string][] {
-    return this.units[unit]!.map((docPath, i): [number, string] => [i + 1, docPath]).filter(
-      ([n]) => !exists(path.join(this.#served(unit), String(n))),
+  /** The pages of the unit's docs that doc hasn't printed yet, each doc by its number in the unit's brief, from 1. */
+  unread(unit: number): { n: number; path: string; page: number }[] {
+    return this.units[unit]!.flatMap((docPath, i) =>
+      this.#pages(docPath)
+        .map((page) => ({ n: i + 1, path: docPath, page }))
+        .filter(({ n, page }) => !exists(path.join(this.#served(unit), `${n}.${page}`))),
     );
+  }
+
+  /** Each page of the doc at the head, by its number from 1. */
+  #pages(docPath: string): number[] {
+    const pages = count(fs.readFileSync(path.join(this.state.root, docPath), 'utf8'));
+    return Array.from({ length: pages }, (_, i) => i + 1);
+  }
+
+  /** Mark a page of the doc read served as printed, by the doc's number from 0. */
+  printed(n: number, page: number): void {
+    publish(this.#picker(`printed-${n}.${page}`), '');
+  }
+
+  /** The pages of a doc read served that it hasn't printed yet, by the doc's number from 0. */
+  unprinted(n: number): number[] {
+    return this.#pages(this.found()[n]!).filter((page) => !exists(this.#picker(`printed-${n}.${page}`)));
   }
 
   /**

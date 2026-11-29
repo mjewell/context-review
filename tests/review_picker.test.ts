@@ -145,6 +145,23 @@ describe('the doc picker', () => {
     assert.deepEqual(served((await c.step('read')).stdout), ['docs/c.md']);
   });
 
+  test('read serves a doc longer than a page in pages, and found takes its answer once every page is printed', async (t) => {
+    const c = await PickerCase.make(t);
+    await c.start({ 'docs/a.md': `${'A long doc.\n'.repeat(4_000)}` });
+    await c.step('read');
+    await c.found({ 'AGENTS.md': [A] });
+    const first = (await c.step('read')).stdout;
+
+    assert.ok(first.startsWith('Doc 2 of 2 found so far: docs/a.md\n\nA long doc.'), first.slice(0, 60));
+    assert.ok(first.endsWith('\n(page 1 of 3: run it again with page 2 for more)\n'), first.slice(-80));
+    const refused = await c.found({ 'docs/a.md': [] });
+    assert.equal(refused.status, 1);
+    includes(refused.stderr, `you didn't read every page of docs/a.md: run \`review --run ${c.runDir} read 2\``);
+    await c.step('read', '2');
+    includes((await c.step('read', '3')).stdout, '(page 3 of 3)\n\nWhen you have read it,');
+    assert.equal((await c.found({ 'docs/a.md': [] })).status, 0);
+  });
+
   test('found refuses an answer that leaves out a served doc or names one that isnt served', async (t) => {
     const c = await PickerCase.make(t);
     await c.start({ 'server/AGENTS.md': '# Server\n' });

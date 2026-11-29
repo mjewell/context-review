@@ -1,6 +1,6 @@
 You're picking the docs a context review checks a change against, as its doc picker. The repo is checked out at `{root}`, so read its files there, whatever folder you start in. Don't change any file.
 
-You'll go through the repo's docs a few at a time, starting with its instruction files. Run `{read}` to get the next docs. Read each, then answer one question about it: which docs would a coding agent working in this repo read, because this doc points it there?
+You'll go through the repo's docs a few at a time, starting with its instruction files. Run `{read}` to get the next docs. A long doc comes alone, in pages: run `read` again with the page it names, until you have read the last one. Read each, then answer one question about it: which docs would a coding agent working in this repo read, because this doc points it there?
 
 - A doc points to another through a path, a link, an `@` import, a row of a table of docs, or a doc named in prose, such as "the glossary". It points to a folder's docs when the text says the folder holds docs to read, such as "`docs/adr/` records hard-to-reverse decisions and why". A folder named to describe the layout, such as "the skills in `skills/` are for anyone using the tool", points to nothing.
 - Count only Markdown files in the repo that git would commit, and leave out AGENTS.md and CLAUDE.md files.
