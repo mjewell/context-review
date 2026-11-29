@@ -368,7 +368,7 @@ describe("the merge's groups", () => {
 
   test('keeps an uncovered choices exemplars in the finding that holds it', async (t) => {
     const c = await GroupCase.make(t);
-    const ways = [{ way: 'Loaded at startup', examples: ['src/load.ts:8'] }];
+    const ways = [{ way: 'Loaded at startup', examples: ['src/app.py:1'] }];
     await c.answered({
       unit0: [found({ rules: [NUMBERS], spots: [spot('AGENTS.md', 3)] })],
       uncovered: [found({ kind: 'uncovered choice', spots: [spot('AGENTS.md', 3)], exemplars: ways })],

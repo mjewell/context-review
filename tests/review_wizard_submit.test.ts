@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
-import { exits, includes } from './expect.ts';
+import { excludes, exits, includes } from './expect.ts';
 import { deviation, SubmitCase } from './review_wizard_case.ts';
 
 /**
@@ -121,6 +121,28 @@ describe('submit', () => {
         "  findings[0].rules[2]: docs isn't a file in the checkout\n",
     );
     assert.ok(!fs.existsSync(path.join(c.runDir, 'accepted', 'unit-1.json')));
+  });
+
+  test('refuses an example that isnt a line of a file at the head', async (t) => {
+    const c = await SubmitCase.make(t);
+    const choice = { ...deviation('Where config lives'), kind: 'uncovered choice', rules: [] };
+    choice.exemplars = [
+      { way: 'In code', examples: ['src/app.py:1', 'src/gone.py:1', 'src/app.py:2'] },
+      { way: 'In a file', examples: ['src/app.py:0', 'src/app.py', 'src/app.py:one'] },
+    ];
+
+    const result = await c.submit(3, [choice]);
+
+    exits(result, 1);
+    includes(
+      result.stderr,
+      "  findings[0].exemplars[0].examples[1]: src/gone.py isn't a file at the head\n" +
+        '  findings[0].exemplars[0].examples[2]: src/app.py has 1 line at the head, so there is no line 2\n' +
+        '  findings[0].exemplars[1].examples[0]: lines count from 1, so there is no line 0\n' +
+        "  findings[0].exemplars[1].examples[1]: 'src/app.py' isn't a file and line, as path:line\n" +
+        "  findings[0].exemplars[1].examples[2]: 'src/app.py:one' isn't a file and line, as path:line\n",
+    );
+    excludes(result.stderr, 'examples[0]: src/app.py');
   });
 
   test('takes a spot outside the diff and a rule from a doc outside the unit', async (t) => {
