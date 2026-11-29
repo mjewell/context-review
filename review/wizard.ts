@@ -597,12 +597,7 @@ function findingStep(args: Values): void {
 
 function submitGroups(args: Values): void {
   const run = new Run(String(args.run));
-  const phase = run.phase();
-  if (phase === 'finders') {
-    throw new Refused(
-      `Not taken: the merge hasn't started. Run \`${run.command('next')}\` to see whose answers aren't in.`,
-    );
-  }
+  run.merging();
   // A run that's done never changes: next prints its findings, so an agent that missed the first reply loses nothing.
   run.buildingFindings();
   const command = run.command('submit-groups');

@@ -159,6 +159,14 @@ describe('the merge', () => {
     includes(result.stderr, `The merge can't start yet: run \`${c.command('next')}\` to see whose answers aren't in.`);
   });
 
+  test('submit-groups refuses before every finder is in', async (t) => {
+    const c = await MergeCase.make(t);
+    const result = await c.submitGroups([{ ids: ['0:0'], kind: 'deviation', headline: 'H', take: 'T' }]);
+
+    exits(result, 1);
+    includes(result.stderr, `The merge can't start yet: run \`${c.command('next')}\` to see whose answers aren't in.`);
+  });
+
   test('next waits on the merge until its groups are in', async (t) => {
     const c = await MergeCase.make(t);
     await c.allIn();

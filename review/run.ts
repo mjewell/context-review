@@ -381,7 +381,8 @@ export class Run {
 
   /** Refuses until the merge has started. */
   merging(): void {
-    if (this.phase() === 'picking' || this.phase() === 'finders') {
+    const phase = this.phase();
+    if (phase === 'picking' || phase === 'finders') {
       throw new Refused(`The merge can't start yet: run \`${this.command('next')}\` to see whose answers aren't in.`);
     }
   }
