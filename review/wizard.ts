@@ -289,7 +289,7 @@ function brief(args: Values): void {
   const cmd = run.command();
   let name: string;
   let docs: string;
-  if (finder === run.uncovered) {
+  if (finder === 'uncovered') {
     // The uncovered finder searches every unit's docs for a rule that settles a choice, rather than reading each in
     // full, so it reads them with its own tools.
     name = 'uncovered-prompt.md';
@@ -346,7 +346,10 @@ function doc(args: Values): void {
       `The uncovered finder has no docs to read through doc: search them in the repo at ${run.state.root}.`,
     );
   }
-  print(run.serve(run.finder(String(args.kind), String(args.unit)), String(args.path), page(String(args.page))), '');
+  if (args.kind !== 'finder') {
+    throw new Refused(`${args.kind} isnt a unit's finder: give it as the brief does, such as \`finder 0\`.`);
+  }
+  print(run.serve(run.unit(String(args.unit)), String(args.path), page(String(args.page))), '');
 }
 
 /** The page a step's argument names, from 1. */
@@ -408,7 +411,7 @@ function submit(args: Values): void {
   const command = run.command('submit', ...run.finderArgs(finder));
   // accept() refuses this too. Asking first puts it before any other refusal, since no fix would get the answer in.
   run.takingAnswers();
-  if (finder !== run.uncovered) {
+  if (finder !== 'uncovered') {
     const unread = run.unread(finder);
     if (unread.length) {
       const listed = unread
@@ -434,7 +437,7 @@ function submit(args: Values): void {
     );
   }
   run.accept(finder, text);
-  const name = finder === run.uncovered ? "the uncovered finder's answer" : `finder ${finder}`;
+  const name = finder === 'uncovered' ? "the uncovered finder's answer" : `finder ${finder}`;
   print(
     `${name[0]!.toUpperCase()}${name.slice(1)} is in, with ${counted(findings.length, 'finding')}. Tell whoever ` +
       `started you that ${name} is in, and stop.`,

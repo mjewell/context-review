@@ -30,6 +30,9 @@ export interface State {
   readonly answers: string;
 }
 
+/** A finder: a unit's, by the unit's number from 0, or the uncovered finder, which searches every unit's docs. */
+export type Finder = number | 'uncovered';
+
 /** A count and its noun, such as "1 doc" or "3 findings": every step's output and the finders' labels use it. */
 export function counted(count: number, noun: string): string {
   return `${count} ${noun}${count !== 1 ? 's' : ''}`;
@@ -199,20 +202,20 @@ export class Run {
     if (this.#answered() === docs.length) publish(this.#unitsFile, dumps(units(docs)));
   }
 
-  /** The uncovered finder's number, which comes after every unit's. */
-  get uncovered(): number {
-    return this.units.length;
-  }
-
   /**
    * The finder a command names, as next prints it: `finder <n>` for a unit's finder, or `uncovered`. A bare number is
    * refused, so a log line always says which agent a step is for.
    */
-  finder(role: string, n: string | undefined): number {
-    if (role === 'uncovered' && n === undefined) return this.uncovered;
+  finder(role: string, n: string | undefined): Finder {
+    if (role === 'uncovered' && n === undefined) return 'uncovered';
     if (role !== 'finder' || n === undefined) {
       throw new Refused(`${role} isnt a finder: name one as next does, such as \`finder 0\` or \`uncovered\`.`);
     }
+    return this.unit(n);
+  }
+
+  /** The unit a unit's finder is named by, from its number as a command gives it. */
+  unit(n: string): number {
     if (!/^\d+$/.test(n) || Number(n) >= this.units.length) {
       throw new Refused(
         `There is no finder ${n}: next named finders 0 to ${this.units.length - 1}, and the uncovered finder.`,
@@ -222,13 +225,13 @@ export class Run {
   }
 
   /** How a command names a finder, the way finder() reads it back. */
-  finderArgs(finder: number): string[] {
-    return finder === this.uncovered ? ['uncovered'] : ['finder', String(finder)];
+  finderArgs(finder: Finder): string[] {
+    return finder === 'uncovered' ? ['uncovered'] : ['finder', String(finder)];
   }
 
   /** The file a finder writes its answer to, in the answers folder. */
-  finderAnswer(finder: number): string {
-    return this.answer(finder === this.uncovered ? 'uncovered.json' : `finder-${finder}.json`);
+  finderAnswer(finder: Finder): string {
+    return this.answer(finder === 'uncovered' ? 'uncovered.json' : `finder-${finder}.json`);
   }
 
   /**
@@ -330,8 +333,8 @@ export class Run {
   }
 
   /** Where submit keeps a finder's answer once it took it, so a later edit to the answer changes nothing. */
-  #accepted(finder: number): string {
-    return path.join(this.folder, 'accepted', `unit-${finder}.json`);
+  #accepted(finder: Finder): string {
+    return path.join(this.folder, 'accepted', finder === 'uncovered' ? 'uncovered.json' : `unit-${finder}.json`);
   }
 
   /** Refuses once every finder is in, since the merge reads their answers from then on. */
@@ -347,7 +350,7 @@ export class Run {
   }
 
   /** Keep a finder's answer, its checked JSON text, while the finders' answers can still change. */
-  accept(finder: number, text: string): void {
+  accept(finder: Finder, text: string): void {
     this.takingAnswers();
     fs.mkdirSync(path.dirname(this.#accepted(finder)), { recursive: true });
     publish(this.#accepted(finder), text);
@@ -359,12 +362,13 @@ export class Run {
   }
 
   /** The finders whose answers aren't in, as finders() lists them. */
-  waiting(): [number, string, string][] {
+  waiting(): [Finder, string, string][] {
     return this.finders().filter(([n]) => !exists(this.#accepted(n)));
   }
 
   /**
-   * Start the merge, once every finder is in: number every finder's findings as <finder>:<index>, so the merging agent
+   * Start the merge, once every finder is in: number every finder's findings as <finder>:<index>, such as 0:1 or
+   * uncovered:0, so the merging agent
    * can answer with ids and a script can build each finding from the ones it names.
    */
   startMerge(): Source[] {
@@ -390,10 +394,10 @@ export class Run {
   }
 
   /** Each finder's number, its label, and the one-line prompt the orchestrator gives it. */
-  finders(): [number, string, string][] {
+  finders(): [Finder, string, string][] {
     const labels = this.units.map((unit) => (unit.length === 1 ? unit[0]! : counted(unit.length, 'doc')));
-    const named: [number, string][] = labels.map((label, n) => [n, `finder ${n}, ${label}`]);
-    named.push([this.uncovered, 'the uncovered finder']);
+    const named: [Finder, string][] = labels.map((label, n) => [n, `finder ${n}, ${label}`]);
+    named.push(['uncovered', 'the uncovered finder']);
     return named.map(([n, label]) => [
       n,
       label,

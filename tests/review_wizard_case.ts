@@ -201,7 +201,7 @@ export class DoneCase extends MergeCase {
     const result = await this.submitGroups([
       { ids: ['0:0'], kind: 'deviation', headline: 'Tests reach into a helper', take: 'T' },
       { ids: ['1:0'], kind: 'conflict', headline: 'Two rules on one import', take: 'C' },
-      { ids: ['3:0'], kind: 'uncovered choice', headline: 'Where config lives', take: 'U' },
+      { ids: ['uncovered:0'], kind: 'uncovered choice', headline: 'Where config lives', take: 'U' },
     ]);
     assert.equal(result.status, 0, result.stderr);
   }
