@@ -35,8 +35,9 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
 - Finder agents check the diff, one [[unit]] of [[doc|docs]] each, and a [[merge]] turns their answers into one list {#finders}
   - A unit is the [[doc|docs]] one [[finders|finder]] checks: a run of the instruction files then the docs the [[picker|doc picker]] found, up to `steps.finders.unitChars` characters. Each file is in exactly one unit {#unit}
     - A script finds the [[instruction-file|instruction files]], root and nested. The wizard serves the doc picker, an agent, a few docs at a time, from them on {#picker}
-      - For each doc it's served, the picker names the docs a coding agent would read because that doc points there, each with the line that does. Each new one joins the queue, and the wizard serves it once
-      - `found` checks that each is a Markdown file git would commit, quoted from a line of the doc served. Nothing checks what it left out
+      - The picker answers for each doc it's served, and `found` checks the answer
+        - For each doc it's served, the picker names the docs a coding agent would read because that doc points there, each with the line that does. Each new one joins the queue, and the wizard serves it once
+        - `found` checks that each is a Markdown file git would commit, quoted from a line of the doc served. Nothing checks what it left out
       - Two pickers could share the queue once one proves too slow
         - `read` would wait while the other holds docs, since its answers can add more
         - Why: the largest docs set we review, about 140,000 characters, would take about 7 turns, under a minute
