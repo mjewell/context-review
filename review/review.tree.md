@@ -119,7 +119,7 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     - A finder's brief is the wizard's prompt for its kind, with the commands that read its docs and the change, and its answer's schema {#brief}
       - `doc` prints a page of one of the unit's docs, see [[pages]], and marks it served. `submit` takes a unit's answer only once every page of every doc in it was served, and only in the schema's shape
         - Why: the wizard keeps its own record of what it printed, so the check needs no transcript, see [[doc-names]]
-      - `submit` also refuses an answer whose spot names no line of its file at the head, or whose [[rules|rule]] names no file in the checkout, and says which finding and field
+      - `submit` also refuses an answer whose spot or exemplar's example names no line of its file at the head, or whose [[rules|rule]] names no file in the checkout, and says which finding and field. It doesn't check what the line holds
         - A spot may be outside the diff, since the report decides which spot a thread can open on
         - Rejected: checking that each quote is in its file. No run has misquoted a rule, and a finder that reformats one would be refused
       - `files`, `diff` and `log` read the change from the merge base, through fixed git commands, see [[change-commands]]. `diff` takes only a path the change touches
