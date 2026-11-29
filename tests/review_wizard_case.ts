@@ -139,7 +139,7 @@ export function deviation(headline = 'Tests reach into a private helper', file =
   return {
     kind: 'deviation',
     headline,
-    rules: [{ file: 'docs/testing.md', quote: 'Test behavior.', routed: true }] as unknown[],
+    rules: [{ file: 'docs/testing.md', quote: 'Test behavior.' }] as unknown[],
     spots: [{ path: file, line, follows: false }] as { path: string; line: unknown; follows: boolean }[],
     deliberate: [] as string[],
     exemplars: [] as unknown[],

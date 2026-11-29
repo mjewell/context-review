@@ -1,6 +1,6 @@
 # context-review
 
-Reviews each PR against the context a repo gives its agents: every `AGENTS.md` and `CLAUDE.md` in it, and each doc that text in one of them points to, such as a path, a link, or a row of a [context packs](https://github.com/mjewell/context-packs) table. An agent, the doc picker, follows those pointers, and quotes the text that led to each doc. It reports where the change goes against a written rule, whether that rule's doc was routed to the work, and choices the change makes that no rule covers.
+Reviews each PR against the context a repo gives its agents: every `AGENTS.md` and `CLAUDE.md` in it, and each doc that text in one of them points to, such as a path, a link, or a row of a [context packs](https://github.com/mjewell/context-packs) table. An agent, the doc picker, follows those pointers, and quotes the text that led to each doc. It reports where the change goes against a written rule, and choices the change makes that no rule covers. Going through a deviation with you, it works out whether the rule was routed to the work.
 
 It moved here from context-packs, where it was `context-packs review` and the `pack-findings` and `pack-review` skills.
 

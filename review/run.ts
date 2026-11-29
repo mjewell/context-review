@@ -10,7 +10,7 @@ import { exists } from '../src/paths.ts';
 import { dumps } from '../src/pyjson.ts';
 import { quote } from '../src/pystr.ts';
 import { Change, Refused } from './change.ts';
-import type { Doc, Pointer } from './docs.ts';
+import type { Pointer } from './docs.ts';
 import type { Finding, RunFinding, RunFindings } from './finding.ts';
 import type { Source } from './report.ts';
 
@@ -113,23 +113,14 @@ export class Run {
 
   /**
    * The docs found so far, in the order they were found: the instruction files, then each new doc an answer names. A
-   * doc named again gains a reason, not a second place. It's worked out from the answers found took, so no file holds a
-   * list that could fall out of step with them.
+   * doc named again keeps its first place. It's worked out from the answers found took, so no file holds a list that
+   * could fall out of step with them.
    */
-  found(): Doc[] {
-    const docs: Doc[] = this.state.instructions.map((file) => ({
-      path: file,
-      reasons: [{ kind: 'instructions', folder: path.posix.dirname(file).replace(/^\.$/, '') }],
-    }));
+  found(): string[] {
+    const docs = [...this.state.instructions];
     for (let n = 0; exists(this.#picker(`found-${n}.json`)); n++) {
-      const from = docs[n]!.path;
       const pointers: Pointer[] = JSON.parse(fs.readFileSync(this.#picker(`found-${n}.json`), 'utf8')).docs;
-      for (const pointer of pointers) {
-        const reason = { kind: 'pointer', from, quote: pointer.quote } as const;
-        const seen = docs.find((doc) => doc.path === pointer.path);
-        if (seen) seen.reasons.push(reason);
-        else docs.push({ path: pointer.path, reasons: [reason] });
-      }
+      for (const pointer of pointers) if (!docs.includes(pointer.path)) docs.push(pointer.path);
     }
     return docs;
   }
@@ -154,7 +145,7 @@ export class Run {
     const batch: number[] = [];
     let size = 0;
     for (let n = this.#answered(); n < docs.length; n++) {
-      const length = fs.readFileSync(path.join(this.state.root, docs[n]!.path), 'utf8').length;
+      const length = fs.readFileSync(path.join(this.state.root, docs[n]!), 'utf8').length;
       if (batch.length && size + length > chars) break;
       batch.push(n);
       size += length;
@@ -180,7 +171,7 @@ export class Run {
     this.picking();
     for (const [n, text] of answers) publish(this.#picker(`found-${n}.json`), text);
     const docs = this.found();
-    if (this.#answered() === docs.length) publish(this.#unitsFile, dumps(units(docs.map((doc) => doc.path))));
+    if (this.#answered() === docs.length) publish(this.#unitsFile, dumps(units(docs)));
   }
 
   /** The uncovered finder's number, which comes after every unit's. */

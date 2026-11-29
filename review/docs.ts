@@ -10,17 +10,6 @@ import { git } from './change.ts';
 
 const INSTRUCTION_FILES = ['AGENTS.md', 'CLAUDE.md'];
 
-/** Why the review reads a doc: an instruction file applies to the paths under its folder, or a doc points to it. */
-export type Reason =
-  | { readonly kind: 'instructions'; readonly folder: string }
-  | { readonly kind: 'pointer'; readonly from: string; readonly quote: string };
-
-/** A doc the review reads, with every reason it does. */
-export interface Doc {
-  readonly path: string;
-  readonly reasons: Reason[];
-}
-
 /** A doc the doc picker reports, and the text in the doc it just read that points there, copied from one line. */
 export interface Pointer {
   readonly path: string;

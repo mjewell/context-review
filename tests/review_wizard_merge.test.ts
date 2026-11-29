@@ -264,8 +264,8 @@ describe('the merge', () => {
   });
 });
 
-const NUMBERS = { file: 'AGENTS.md', quote: 'Game numbers live in content.', routed: true };
-const SIM = { file: 'docs/testing.md', quote: 'Sim code reads its numbers from content.', routed: false };
+const NUMBERS = { file: 'AGENTS.md', quote: 'Game numbers live in content.' };
+const SIM = { file: 'docs/testing.md', quote: 'Sim code reads its numbers from content.' };
 
 function found({
   rules = [] as readonly unknown[],

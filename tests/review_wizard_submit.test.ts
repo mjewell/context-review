@@ -106,9 +106,9 @@ describe('submit', () => {
     await c.readDocs(1, 2);
     const broken = deviation();
     broken.rules = [
-      { file: 'docs/missing.md', quote: 'Test behavior.', routed: true },
-      { file: '../outside.md', quote: 'Test behavior.', routed: true },
-      { file: 'docs', quote: 'Test behavior.', routed: true },
+      { file: 'docs/missing.md', quote: 'Test behavior.' },
+      { file: '../outside.md', quote: 'Test behavior.' },
+      { file: 'docs', quote: 'Test behavior.' },
     ];
 
     const result = await c.submit(1, [broken]);
@@ -127,7 +127,7 @@ describe('submit', () => {
     const c = await SubmitCase.make(t);
     await c.readDocs(1, 2);
     const found = deviation('Outside', 'AGENTS.md', 1);
-    found.rules = [{ file: 'docs/prose.md', quote: 'Short sentences.', routed: false }];
+    found.rules = [{ file: 'docs/prose.md', quote: 'Short sentences.' }];
 
     exits(await c.submit(1, [found]), 0);
   });

@@ -22,7 +22,7 @@ describe('one finding', () => {
     exits(result, 0);
     assert.ok(result.stdout.startsWith('Finding 1 of 3, a deviation.\n'), result.stdout.slice(0, 80));
     includes(result.stdout, 'A deviation is where the change goes against a written rule.');
-    includes(result.stdout, "When the rule's doc wasn't routed, its `when` may also need fixing");
+    includes(result.stdout, 'Work out whether the rule was routed');
     assert.deepEqual(printed(result.stdout), c.findings()[0]);
   });
 

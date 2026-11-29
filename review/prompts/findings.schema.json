@@ -24,7 +24,7 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["file", "quote", "routed"],
+              "required": ["file", "quote"],
               "properties": {
                 "file": {
                   "type": "string",
@@ -33,10 +33,6 @@
                 "quote": {
                   "type": "string",
                   "description": "The rule, quoted."
-                },
-                "routed": {
-                  "type": "boolean",
-                  "description": "Whether the rule reached the work: inlined, or in a doc whose when matches it."
                 }
               }
             }

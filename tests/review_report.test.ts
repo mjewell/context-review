@@ -6,7 +6,7 @@ import { exits, includes } from './expect.ts';
 import { BASE, HEAD } from './fake_github.ts';
 import { ReviewCase, spot } from './review_case.ts';
 
-const NUMBERS = { file: 'AGENTS.md', quote: 'Game numbers live in content.', routed: true };
+const NUMBERS = { file: 'AGENTS.md', quote: 'Game numbers live in content.' };
 
 /** One finder's finding. */
 function finding(id: string, { rules = [] as unknown[], spots = [] as unknown[], kind = 'deviation' } = {}) {
