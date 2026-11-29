@@ -37,7 +37,9 @@ A review checks a change against the repo's [[pack|packs]] and [[instruction-fil
     - A script finds the [[instruction-file|instruction files]], root and nested. The wizard serves the doc picker, an agent, a few docs at a time, from them on {#picker}
       - For each doc it's served, the picker names the docs a coding agent would read because that doc points there, each with the line that does. Each new one joins the queue, and the wizard serves it once
       - `found` checks that each is a Markdown file git would commit, quoted from a line of the doc served. Nothing checks what it left out
-      - Later, two pickers can share the queue, with a `read` that waits while the other holds docs
+      - Two pickers could share the queue once one proves too slow
+        - `read` would wait while the other holds docs, since its answers can add more
+        - Why: the largest docs set we review, about 140,000 characters, would take about 7 turns, under a minute
       - Why: told to follow pointers, the picker searched for paths instead, which misses docs named in prose. A doc the wizard prints is in its context
       - It runs on Sonnet unless `steps.picker.model` says otherwise. Haiku also picked skills from a folder named only for the layout
     - An inlined [[pack]] has its pack rules, the [[rules]] in its `pack.md`, written into the instruction file's block, the part a sync writes. A nested pack that isn't inlined gets an index instead, a [[doc]] the picker finds like any other {#inlined}
