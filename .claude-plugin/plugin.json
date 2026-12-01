@@ -1,10 +1,3 @@
 {
-  "name": "context-review",
-  "version": "0.1.0",
-  "description": "Review each PR against the context a repo gives its agents",
-  "license": "MIT",
-  "author": {
-    "name": "mjewell"
-  },
-  "repository": "https://github.com/mjewell/context-review"
+  "name": "context-review"
 }

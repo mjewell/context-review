@@ -44,6 +44,19 @@ describe('start', () => {
     assert.equal(flag(await c.args(), '--plugin-dir'), path.dirname(REVIEW));
   });
 
+  // --plugin-dir names the plugin after its manifest, or after the checkout's folder when there is none, and the
+  // allowed Skill rule must match that name or the skill won't load.
+  test('allows the skill by the name the plugin manifest gives it', async (t) => {
+    const c = await StartCase.make(t);
+    const manifest = path.join(path.dirname(REVIEW), '.claude-plugin', 'plugin.json');
+    const { name } = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+    assert.ok(
+      flag(await c.args(), '--allowedTools')!
+        .split(',')
+        .includes(`Skill(${name}:context-findings)`),
+    );
+  });
+
   test('allows only the skill and the commands it runs', async (t) => {
     const c = await StartCase.make(t);
     const args = await c.args();
