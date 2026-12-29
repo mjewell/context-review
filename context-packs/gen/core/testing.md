@@ -1,5 +1,5 @@
 ---
-when: Writing or changing tests, or fixing a bug
+when: Before the first edit to any test file, even a small one during other work, or before fixing a bug
 ---
 # Testing
 
