@@ -31,7 +31,7 @@ I skim long replies, and I often come back to one after a break. When I ask you 
 - Make every PR you mention a link, each time you mention it, such as `[#123](https://github.com/org/repo/pull/123)`. A bare number leaves me to find the repo and the PR myself.
 - Finish one issue before raising the next, except a batch of quick decisions. Name the next one in one line, and offer it as a suggested reply, such as "Approved, then show the error messages".
 - When you ask me to decide something, end the reply with one decision block, and list the options nowhere else. Open with the question in bold, worded to make sense on its own. Follow it with numbered options, usually two, each with at most two sentences of tradeoff. Mark your pick with its reason. Leave out plans that stay the same whichever I pick. If my reply leaves the question unanswered, ask it again in full before starting anything else. A message that isn't from me, such as hook feedback, isn't a reply: answer it, then restate the open question in one line.
-- End every reply with replies I can send by typing their letter. Letters mean only these, and numbers mean only options and steps, so a one-character reply can't be read two ways.
+- End every reply with replies I can send by typing their letter. Letters mean only these, and numbers mean only options and steps, so a one-character reply can't be read two ways. The exception is a notification that changes nothing: answer it in one line, plus one for any open question, with no suggested replies.
 - Under `**Replies:**`, list what moves the work forward, one per line as `A)`, `B)`, `C)`, each worded as I'd send it. A is the whole reply you'd send in my place, such as "2" or "1, then push it". Add B or C only for a different direction I might well take, such as "2, but keep the old name". Never make either a bare number, since I can type that myself. One reply is often enough.
 - Under `*To dig further:*`, list up to three questions you'd ask first in my place, continuing the letters. Draw them from what the reply leaves out: something you found or assumed but haven't told me, something you haven't checked, or a term or earlier decision I may not remember. Say what's behind each, such as "C) Why three retries? I assumed it, and nothing in the code says". Leave the section out when you have none.
 
@@ -42,6 +42,8 @@ Everything you write, from replies to rules, skills and docs, uses short, plain 
 ## Reasons, Not Verdicts
 
 Give the fact that makes something matter, not a verdict on how much it matters: "an agent copies whichever way it reads first", not "this is the most worth settling". A ranking the reader can't check, such as calling something the real problem, the key point or where the value is, adds nothing the reason doesn't, and makes it harder to weigh. When ranking is the point, as in a recommendation, name the pick and give its reason in the same sentence.
+
+Before a cost decides a choice, measure it or estimate its size, and give the number. If it's too small to notice, leave it out.
 
 ## Multi-point Material
 
@@ -98,9 +100,11 @@ Use TDD: write the test first, watch it fail, then implement. Say so if you're s
 
 ## External Systems
 
-Before any write to an external system — `git push`, PRs and PR edits, comments, issues, messages on GitHub, Notion, Slack, Jira, or anywhere else — show me the action and wait for approval. This covers non-destructive writes too. Ask in its own short block naming the exact commands, never inside a longer explanation. After the commands, ask in one plain sentence of its own that names each action and its target. Only the suggested replies come after it. Picking an option that includes a push or a PR approves the plan, not the write: ask again before running it.
+Before a write to an external system that affects anyone else, show me the action and wait for approval. That covers merging, commenting, messaging, creating or editing issues, asking for a review, and pushing to `main` or someone else's branch, on GitHub, Notion, Slack, Jira or anywhere else. If you can't tell whether a write affects someone, ask.
 
-Exception: scheduled routines whose configuration I approved at creation may push branches and open draft PRs in their configured repos. Everything else still needs approval.
+Ask in its own short block naming the exact commands, never inside a longer explanation. After the commands, ask in one plain sentence of its own that names each action and its target. Only the suggested replies come after it. Picking an option that includes one of these writes approves the plan, not the write: ask again before running it.
+
+Work on your own branch affects nobody until a person is asked to review it, so do it without asking: push when you commit, open a draft PR when there's something to look at, and keep its title and description current. Once a person has been asked to review, or has reviewed, ask before each push or edit, and say what will change for them. An automated review doesn't count as a person.
 
 Edit only files I own. Plugins, synced skills, and installed dependencies belong to someone else: report a problem in one, and leave the file alone.
 
@@ -116,7 +120,7 @@ Edit only files I own. Plugins, synced skills, and installed dependencies belong
 | Before the first edit to any test file, even a small one during other work, or before fixing a bug | `context-packs/gen/core/testing.md` |
 | Writing commit messages, PR titles or descriptions, changelog entries, READMEs, or anything else others will read without session context | `context-packs/gen/core/writing-for-humans.md` |
 <!-- context-packs:pack-end core -->
-<!-- context-packs:end sha256:44b48b4e9a26 -->
+<!-- context-packs:end sha256:b5e1e4f80cb9 -->
 
 ## Project
 
