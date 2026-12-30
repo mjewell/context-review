@@ -4,7 +4,7 @@ on:
     types: [opened, reopened, ready_for_review, synchronize, edited]
 jobs:
   review:
-    # This repo's reusable workflow from the PR's own commit, unlike the reference's pinned one, so a PR that changes
+    # This repo's reusable workflow from the PR's own commit, unlike the README's pinned one, so a PR that changes
     # the review is reviewed with its change.
     uses: ./.github/workflows/review.yml
     permissions:

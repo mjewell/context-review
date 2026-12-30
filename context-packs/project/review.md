@@ -3,7 +3,7 @@ when: Changing the `review/` action, how `context-findings` runs in CI, or how `
 ---
 # Why the review action works the way it does
 
-[Reviewing PRs in CI](../../docs/reference.md#reviewing-prs-in-ci) covers how to use it. This covers the choices that look like mistakes until you know the reason.
+[Reviewing PRs in CI](../../README.md#reviewing-prs-in-ci) covers how to use it. This covers the choices that look like mistakes until you know the reason.
 
 - **CI only reports, and every decision happens in the author's local run.** Each finding needs a person to decide it: a deviation can be fixed in the code or in the rule, and `pack-rule` waits for its wording to be approved. A run in CI can't wait for either. So it posts findings, and the author runs `/context-review <PR>` locally, where the back-and-forth can take as long as it needs, with a checkout to change a pack at its source. Nothing in CI commits or pushes.
 - **Finding and going through are two skills.** `context-findings` turns a diff into findings, and `context-review` goes through them with the user. CI runs `context-findings` too, as its review job's prompt, and hands the findings to the pairing and post jobs instead of a person. A local run on a PR CI reviewed runs only `context-review`, and a local review runs both. `context-review` loads `context-findings` with the Skill tool, which can't load a skill that sets `disable-model-invocation`. So `context-findings` is the one skill without it, and its description names who runs it, so an agent doesn't pick it for other reviews.

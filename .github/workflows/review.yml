@@ -1,5 +1,5 @@
 name: context-review
-# Reviews a PR against the repo's context packs. Call it from a workflow on pull_request, as docs/reference.md shows.
+# Reviews a PR against the repo's context packs. Call it from a workflow on pull_request, as the README shows.
 # The caller grants contents: read and pull-requests: write, and each job here narrows that: only post can write.
 on:
   workflow_call:
